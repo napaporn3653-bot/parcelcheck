@@ -268,29 +268,32 @@ function jtBot(HOME,opt){
  const op=opt.to||window.opener,home=op&&!op.closed,ask=(m,k)=>new Promise(r=>{const h=e=>{if(e.origin===HOME&&e.data&&e.data.pc===k){removeEventListener('message',h);clearTimeout(t);r(e.data)}},t=setTimeout(()=>{removeEventListener('message',h);r(null)},20000);addEventListener('message',h);op.postMessage(m,HOME)})
  ;(async()=>{try{
   let days=opt.days,out=[],gone=0,saved=0
+  const send=async(d,rows)=>{if(!rows.length)return;out.push(...rows);if(!home)return;const a=await ask({pc:'rows',day:d,rows},'ok');if(!a||a.err)throw Error('ส่งผลเข้า ParcelCheck ไม่ได้ '+((a&&a.err)||'หน้าเว็บอาจถูกปิดไปแล้ว'));saved+=a.n},F=new Map(),todo=[],TIP='\nเปิดหน้านี้ค้างไว้ อย่าย่อหรือเอาหน้าต่างอื่นบัง'
   if(!days&&home)days=(await ask({pc:'need'},'todo'))?.days
   if(!days){const a=prompt('เช็กของที่ส่งวันที่เท่าไร (เช่น 2026-12-16 หรือหลายวันคั่นด้วยเว้นวรรค)');days=(a||'').match(/\d{4}-\d\d-\d\d/g)}
   if(!days||!days.length){say('ยังไม่ได้เลือกวันที่ เลือกวันในหน้าเช็กเลยของ ParcelCheck ก่อน');return}
   for(let di=0;di<days.length;di++){const d=days[di],hd='วันที่ส่ง '+d.slice(8)+'/'+d.slice(5,7)+' (วันที่ '+(di+1)+' จาก '+days.length+')\n'
-   say(hd+'กำลังดึงรายการ… อย่าปิดหน้านี้');const got=re=>cap.filter(c=>/getWaybills/.test(c.u)&&c.b.includes('"dateType":"3"')&&c.b.includes('"startDate":"'+d+'"')&&re.test(c.b)).at(-1),read=c=>{const j=JSON.parse(c.t);if(!j.data||!j.data.list)throw Error('J&T ไม่ส่งรายการมา อาจหลุดล็อกอิน');return j.data}
-   document.querySelector('a[href="#/order/orderWaybill"]').click();await until(()=>vis('button','ค้นหา'),'เปิดหน้ารายการไม่ได้');await W(3000)
+   say(hd+'กำลังดึงรายการ…'+TIP);const got=re=>cap.filter(c=>/getWaybills/.test(c.u)&&c.b.includes('"dateType":"3"')&&c.b.includes('"startDate":"'+d+'"')&&re.test(c.b)).at(-1),read=c=>{const j=JSON.parse(c.t);if(!j.data||!j.data.list)throw Error('J&T ไม่ส่งรายการมา อาจหลุดล็อกอิน');return j.data}
+   if(!di){document.querySelector('a[href="#/order/orderWaybill"]').click();await until(()=>vis('.vxe-table,.el-table')&&vis('button','ค้นหา')&&!vis('textarea'),'หน้า J&T ไม่ขยับ เปิดหน้านี้ไว้ด้านหน้าสุด');await W(3000)}
    if(!vis('.el-date-editor')){(await until(()=>vis('button','การคัดกรองขั้นสูง'),'ไม่เจอปุ่มการคัดกรองขั้นสูง')).click();await until(()=>vis('.el-date-editor'),'ไม่เจอช่องวันที่')}
    await W(600);(await until(()=>vis('label.el-radio','วันที่ส่ง'),'ไม่เจอตัวเลือกวันที่ส่ง')).click();await W(400)
    const v=vis('.el-date-editor').__vue__;v.$emit('input',[d,d]);v.$emit('change',[d,d]);await W(500)
    cap.length=0;vis('button','ค้นหา').click();let pg=read(await until(()=>got(/./),'ค้นหารายการไม่สำเร็จ'));const list=[]
    if(pg.total>pg.list.length){await W(1000);vis('.el-pagination').__vue__.$emit('size-change',500);pg=read(await until(()=>got(/"pageSize":500\b/),'ดึงรายการไม่สำเร็จ'))}
    list.push(...pg.list);for(let n=2;n<=(pg.pages||1);n++){say(hd+'ดึงรายการหน้า '+n+' จาก '+pg.pages);await W(1000);vis('.el-pagination').__vue__.$emit('current-change',n);list.push(...read(await until(()=>got(RegExp('"page":'+n+'\\b')),'ดึงหน้า '+n+' ไม่สำเร็จ')).list)}
-   const F=new Map(list.map(r=>[String(r.billcode),r])),rows=[],todo=[];for(const [i,r] of F)String(r.signFlag)==='1'?rows.push([i,'เซ็นรับแล้ว',String(r.signDate||'').slice(0,16)]):todo.push(i)
-   if(todo.length){document.querySelector('a[href="#/service/expressTrack"]').click();await until(()=>vis('textarea'),'เปิดหน้าติดตามไม่ได้');await W(800);const tl=()=>cap.filter(c=>/trackingList/.test(c.u))
-    for(let i=0;i<todo.length;i+=20){say(hd+'ทั้งหมด '+F.size+' เลข เซ็นรับแล้ว '+(F.size-todo.length)+'\nดูเลขที่ยังไม่เซ็น '+Math.min(i+20,todo.length)+' จาก '+todo.length);const ta=vis('textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ta,todo.slice(i,i+20).join(','));ta.dispatchEvent(new Event('input',{bubbles:true}));await W(300);const n=tl().length;vis('button','ค้นหา').click();await until(()=>tl().length>n,'ติดตามพัสดุไม่สำเร็จ')
-     for(const it of JSON.parse(tl().at(-1).t).data?.responseitems||[])for(const t of it.tracesList||[]){const x=(t.details||[]).slice().sort((a,b)=>a.scantime.localeCompare(b.scantime)).at(-1),r=F.get(String(t.billcode));if(!x||!r)continue;const k=x.scantype==='เซ็นรับพัสดุตีกลับ';rows.push([String(t.billcode),k?'ตีกลับ · เซ็นรับคืนแล้ว':(String(r.signFlag)==='2'?'ตีกลับ · ':'ยังไม่เซ็นรับ · ')+x.scantype,x.scantime.slice(0,16)])}
-     await W(1200)}}
-   gone+=F.size-new Set(rows.map(r=>r[0])).size;out.push(...rows)
-   if(home&&rows.length){const a=await ask({pc:'rows',day:d,rows},'ok');if(!a||a.err)throw Error('ส่งผลเข้า ParcelCheck ไม่ได้ '+((a&&a.err)||'หน้าเว็บอาจถูกปิดไปแล้ว'));saved+=a.n}
+   const signed=[];for(const r of list){const i=String(r.billcode);if(F.has(i))continue;F.set(i,{f:String(r.signFlag),d});String(r.signFlag)==='1'?signed.push([i,'เซ็นรับแล้ว',String(r.signDate||'').slice(0,16)]):todo.push(i)}
+   await send(d,signed);await W(600)
   }
+  if(todo.length){document.querySelector('a[href="#/service/expressTrack"]').click();await until(()=>vis('textarea'),'หน้า J&T ไม่ขยับ เปิดหน้านี้ไว้ด้านหน้าสุด');await W(800);const tl=()=>cap.filter(c=>/trackingList/.test(c.u));let buf={},bn=0
+   const flush=async()=>{for(const d in buf)await send(d,buf[d]);buf={};bn=0}
+   for(let i=0;i<todo.length;i+=20){say('ทั้งหมด '+F.size+' เลข เซ็นรับแล้ว '+(F.size-todo.length)+'\nดูเลขที่ยังไม่เซ็น '+Math.min(i+20,todo.length)+' จาก '+todo.length+TIP);const ta=vis('textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ta,todo.slice(i,i+20).join(','));ta.dispatchEvent(new Event('input',{bubbles:true}));await W(300);const n=tl().length;vis('button','ค้นหา').click();await until(()=>tl().length>n,'ติดตามพัสดุไม่สำเร็จ')
+    for(const it of JSON.parse(tl().at(-1).t).data?.responseitems||[])for(const t of it.tracesList||[]){const x=(t.details||[]).slice().sort((a,b)=>a.scantime.localeCompare(b.scantime)).at(-1),r=F.get(String(t.billcode));if(!x||!r||r.ok)continue;r.ok=1;(buf[r.d]??=[]).push([String(t.billcode),x.scantype==='เซ็นรับพัสดุตีกลับ'?'ตีกลับ · เซ็นรับคืนแล้ว':(r.f==='2'?'ตีกลับ · ':'ยังไม่เซ็นรับ · ')+x.scantype,x.scantime.slice(0,16)]);bn++}
+    if(bn>=300)await flush();await W(1200)}
+   await flush()}
+  gone=F.size-out.length
   if(!home&&!opt.done){const u=URL.createObjectURL(new Blob(['\ufeffเลขพัสดุ,สถานะ,เคลื่อนไหวล่าสุด\n'+out.map(r=>r.join(',')).join('\n')])),a=document.createElement('a');a.href=u;a.download='ผลเช็ก-JT.csv';a.click()}
   opt.done&&opt.done(out,gone);say('เช็กเสร็จแล้ว '+out.length+' เลข'+(home?'\nบันทึกเข้า ParcelCheck แล้ว '+saved+' เลข':'\nได้ไฟล์ ผลเช็ก-JT.csv โยนเข้า ParcelCheck ได้เลย')+(gone?'\nไม่มีข้อมูลติดตาม '+gone+' เลข':'')+'\nถ้ามีอีกบัญชี ออกแล้วล็อกอินบัญชีนั้น แล้วกดบุ๊กมาร์กซ้ำ')
- }catch(e){opt.fail&&opt.fail(e);say('หยุดกลางทาง: '+e.message+'\nกดบุ๊กมาร์กอีกครั้งเพื่อทำต่อ')}finally{window.PCRUN=0}})()
+ }catch(e){opt.fail&&opt.fail(e);say('หยุดกลางทาง: '+e.message+'\nส่วนที่เช็กแล้วบันทึกไว้แล้ว กดบุ๊กมาร์กอีกครั้งเพื่อทำต่อ')}finally{window.PCRUN=0}})()
 }
 const OPEN=['none','wait','recheck','lost','coming'],acc=x=>(x.h.find(e=>e.s===6&&/VIP\d+/.test(e.note))?.note.match(/VIP\d+/)||[''])[0]
 function chkDays(){const o={};for(const x of all)if(x.scan&&x.c==='J&T'&&x.scan<today()&&OPEN.includes(x.cls)){const g=o[x.scan]??={n:0};g.n++;const a=acc(x);g[a]=(g[a]||0)+1}return o}
@@ -298,7 +301,7 @@ let chkSel=null
 function chkPop(){const o=chkDays(),ds=Object.keys(o).sort();if(!chkSel)chkSel=new Set(ds.filter(d=>gap(d,today())>=5))
  pop('เช็กเลย · J&T',`<p style="margin:10px 0"><b>1. เลือกวันที่ส่งที่จะเช็ก</b><br><small>ติ๊กให้แล้วเฉพาะวันที่ส่งไปเกิน 5 วัน</small></p>${ds.map(d=>`<label class="li" style="margin:0;font-weight:400"><div><b>${D(d)}</b><small>เหลือต้องเช็ก ${N(o[d].n)} เลข${ACC.map(a=>o[d][a]?` · ${a.slice(-4)} ${N(o[d][a])}`:'').join('')}</small></div><input class="tick" type="checkbox" data-cd="${d}" ${chkSel.has(d)?'checked':''}></label>`).join('')||'<p class="empty">ไม่มีเลข J&T ที่ต้องเช็ก</p>'}
  <p style="margin:16px 0 8px"><b>2. เปิด J&T แล้วล็อกอิน</b></p><button class="pri" data-a="chkgo" ${ds.length?'':'disabled'}>เปิด J&T VIP</button>
- <p style="margin:16px 0 8px"><b>3. ในหน้า J&T กดบุ๊กมาร์ก "เช็กเลย"</b><br><small>ผลเข้าเว็บนี้เอง อย่าปิดหน้านี้ระหว่างเช็ก ทำทีละบัญชี (0018 แล้วค่อย 0020)</small></p>
+ <p style="margin:16px 0 8px"><b>3. ในหน้า J&T กดบุ๊กมาร์ก "เช็กเลย"</b><br><small>ผลเข้าเว็บนี้เอง ระหว่างเช็กให้เปิดหน้า J&T ค้างไว้ด้านหน้า และอย่าปิดหน้านี้ ทำทีละบัญชี (0018 แล้วค่อย 0020)</small></p>
  <div class="note"><b>ทำครั้งแรกครั้งเดียว:</b> ใน Chrome กด Ctrl+Shift+B ให้แถบบุ๊กมาร์กขึ้น แล้วลากปุ่มนี้ไปวางบนแถบ<br><br><a class="bm" data-a="bm" href="${E('javascript:'+encodeURIComponent('('+jtBot+')('+JSON.stringify(location.origin)+')'))}" style="display:inline-block;background:var(--p);color:#fff;padding:9px 18px;border-radius:10px;font-weight:700;text-decoration:none;cursor:grab">เช็กเลย</a></div><p id="chkst" class="cg" role="status" style="margin-top:12px"></p>`)}
 addEventListener('message',async e=>{if(e.origin!==JT||!e.data?.pc)return;const re=m=>e.source.postMessage(m,JT)
  if(e.data.pc==='need'){for(let i=0;i<40&&!ready;i++)await new Promise(r=>setTimeout(r,400));return re({pc:'todo',days:[...(chkSel||[])].sort()})}
