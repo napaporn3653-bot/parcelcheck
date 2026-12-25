@@ -2,7 +2,7 @@
 // {k, at, file, n, dict, rows, names?, off?}
 //  ready/scan/act: dict=[[วันที่,s,ขนส่ง,โน้ต(~=เวลา),สถานะ]] rows="เลข,dict,เวลา,names;..."
 //  track: dict=[[วันที่เช็ก,กลุ่ม S/R/B/O,ข้อความสถานะ]] rows="เลข,dict,เคลื่อนไหวล่าสุด;..."
-//  tot: {m:'2026-12', j:ยอดส่ง J&T, s:ยอดส่ง SPX} ยอดส่งทั้งเดือนที่กรอกเอง ใช้คิด % รายเดือน
+//  tot: {m:'2026-12', j:ยอดส่ง J&T, s:ยอดส่ง SPX} ยอดส่งทั้งเดือนที่กรอกเอง ตอนนี้ไม่ได้แสดง เก็บไว้เฉย ๆ
 //  ret: dict=[[วันที่รับคืน]] rows="เลข,dict;..."     claim: {id,st,d,note}
 {
 const $=i=>document.getElementById(i),E=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]),N=x=>Number(x).toLocaleString('en-US')
@@ -133,12 +133,11 @@ function retlog(){ // เลขที่บริษัทรับคืนต�
  for(const [i,d] of l){const o=g[d]??={j:0,s:0};cr(i)==='SPX'?o.s++:o.j++}
  const ds=Object.keys(g).sort(),mx=Math.max(1,...ds.map(d=>g[d].j+g[d].s)),h=n=>n?Math.max(3,n/mx*245):0,sp=l.filter(r=>cr(r[0])==='SPX').length,day=g[st.rd]?st.rd:''
  rshown=(q?R.filter(r=>{const x=byId.get(r[0]);return w.some(k=>(r[0]+' '+(x?.name||'')+' '+(x?.sku||'')).toUpperCase().includes(k))}):l.filter(r=>!day||r[1]===day)).sort((a,b)=>b[1].localeCompare(a[1])||a[0].localeCompare(b[0]));if(st.rpg*20>=rshown.length)st.rpg=0
- const T=stat.tot?.[m]||{},lastd=ds.at(-1),box=(c,n,t)=>`<section><span class="key ${c==='SPX'?'sx':'jt'}">${c} ตีกลับ</span><b>${t?pc(n,t):'—'}</b><small>${t?`${N(n)} จากยอดส่ง ${N(t)} เลข`:`รับคืน ${N(n)} เลข · ใส่ยอดส่งทั้งเดือนก่อน ถึงจะคิด % ได้`}<br>เป็น ${pc(n,l.length)} ของที่ตีกลับมาทั้งเดือน</small></section>`
- return `<section><div class="row"><div class="tabs">${ms.map(x=>`<button class="${x===m?'on':''}" data-a="rl" data-v="${x}">${E(MN(x))} <b>${N(R.filter(r=>r[1].startsWith(x)).length)}</b></button>`).join('')}</div><button class="${T.j||T.s?'':'pri'}" data-a="tot" data-v="${m}">${T.j||T.s?'แก้ยอดส่ง':'ใส่ยอดส่งทั้งเดือน'}</button></div></section>
- <div class="bigs">${box('J&T',l.length-sp,T.j)}${box('SPX',sp,T.s)}</div>
- <p><small>% รายเดือน = เลขที่รับคืนในเดือน ÷ ยอดส่งในเดือน เป็นค่าประมาณ เพราะบางเลขที่คืนมาส่งไปตั้งแต่เดือนก่อน</small></p>
+ const lastd=ds.at(-1),box=(c,n)=>`<section><span class="key ${c==='SPX'?'sx':'jt'}">${c} ตีกลับ</span><b>${N(n)}</b><small>เลข · ${E(MN(m))}</small></section>`
+ return `<section><div class="row"><div class="tabs">${ms.map(x=>`<button class="${x===m?'on':''}" data-a="rl" data-v="${x}">${E(MN(x))} <b>${N(R.filter(r=>r[1].startsWith(x)).length)}</b></button>`).join('')}</div></div></section>
+ <div class="bigs">${box('J&T',l.length-sp)}${box('SPX',sp)}</div>
  <section><h2>เลขที่บริษัทรับคืน ตามชีตตีกลับ</h2><small>นับตามวันที่รับคืน ลงถึง ${D(lastd)} · เลขที่ลงซ้ำนับครั้งเดียว</small>
- <div class="grp" style="margin-top:12px"><b>${E(MN(m))} รับคืน ${N(l.length)} เลข</b><span class="key jt">J&T ${N(l.length-sp)}</span><span class="key sx">SPX ${N(sp)}</span><small>กดที่แท่งเพื่อดูเลขของวันนั้น</small></div>
+ <div class="grp" style="margin-top:12px"><b>${E(MN(m))} รับคืน ${N(l.length)} เลข</b><span class="key jt">J&T</span><span class="key sx">SPX</span><small>กดที่แท่งเพื่อดูเลขของวันนั้น</small></div>
  <div class="chart" style="height:310px">${ds.map(d=>{const v=g[d];return `<button class="col" data-a="rd" data-v="${d}" aria-pressed="${d===day}" ${d===day?'style="background:var(--ps)"':''} title="${D(d)} J&T ${N(v.j)} · SPX ${N(v.s)}">${N(v.j+v.s)}<div class="st">${v.s?`<i class="kf sx" style="height:${h(v.s)}px"></i>`:''}${v.j?`<i class="kf jt" style="height:${h(v.j)}px"></i>`:''}</div><span>${+d.slice(8)}</span></button>`}).join('')}</div>
  <div class="grp" style="margin-top:14px"><input id="rq" type="search" placeholder="ค้นหาเลขว่าตีกลับมาหรือยัง (ทุกเดือน)" aria-label="ค้นหาเลขรับคืน" value="${E(st.rq)}" style="flex:1 1 220px">${day&&!q?`<button data-a="rd" data-v="">ดูทั้งเดือน</button>`:''}<button data-a="csvr" ${rshown.length?'':'disabled'}>โหลดรายการนี้</button></div>
  <p style="margin-top:10px"><b>${q?'ผลค้นหาทุกเดือน':day?'รับคืน '+D(day):'รับคืนทั้งเดือน'} · ${N(rshown.length)} เลข</b></p>
@@ -273,8 +272,6 @@ const A={
  async claim(v,b){const s=$('cst').value;b.disabled=true;try{await add({k:'claim',id:v,st:s,d:today(),note:$('cno').value.trim()});build();$('dlg').close();toast('บันทึกการเคลมแล้ว')}catch(e){$('err').textContent=e.message;b.disabled=false}},
  async off(v,b){b.disabled=true;const g=docs.filter(x=>(x.grp||x._id)===v),to=!g[0].off;try{for(const x of g){await db.doc('log/'+x._id).update({off:to});x.off=to}build();hist()}catch{$('err').textContent='แก้ไม่สำเร็จ ลองใหม่อีกครั้ง'}},
  backup:async()=>{const d=await claude.use('downloads');try{await d.save({filename:'ParcelCheck-สำรอง-'+today()+'.json',data:JSON.stringify(docs)});toast('บันทึกไฟล์สำรองแล้ว')}catch(e){if(e?.code!=='declined')toast('สำรองไม่สำเร็จ ลองใหม่อีกครั้ง')}return 1},
- tot:v=>{const T=stat.tot?.[v]||{};pop('ยอดส่งทั้งเดือน '+E(MN(v)),`<label for="tj">J&T ส่งไปกี่เลข</label><input id="tj" type="number" min="0" step="1" inputmode="numeric" value="${T.j||''}"><label for="tx">SPX (ช้อปปี้) ส่งไปกี่เลข</label><input id="tx" type="number" min="0" step="1" inputmode="numeric" value="${T.s||''}"><br><br><button class="pri" data-a="totok" data-v="${v}">บันทึก</button><p><small>ถ้าเดือนยังไม่จบ ใส่ยอดส่งสะสมถึงวันนี้ก่อน แล้วค่อยมาแก้ตอนสิ้นเดือน</small></p>`);return 1},
- async totok(v,b){const j=Math.floor(+$('tj').value)||0,s=Math.floor(+$('tx').value)||0;if(j<0||s<0||!(j||s))return void($('err').textContent='ใส่ยอดส่งอย่างน้อยหนึ่งขนส่ง');b.disabled=true;try{await add({k:'tot',m:v,j,s});build();$('dlg').close();toast('บันทึกยอดส่งแล้ว')}catch(e){$('err').textContent=e.message;b.disabled=false}},
  addret:()=>{pop('เพิ่มเลขรับคืน',`<label for="rd">วันที่รับคืน</label><input id="rd" type="date" value="${today()}" max="${today()}"><label for="rt">วางเลขพัสดุที่รับคืน</label><textarea id="rt" rows="6" placeholder="หนึ่งเลขต่อบรรทัด วางจาก Excel ได้"></textarea><br><br><button class="pri" data-a="retok">บันทึก</button><p><small>หรือโหลดชีตตีกลับเป็นไฟล์ Excel แล้วโยนเข้ามาทั้งไฟล์ก็ได้</small></p>`);return 1},
  async retok(_,b){const ids=[...new Set($('rt').value.toUpperCase().split(/[\s,;]+/).filter(okId))],d=$('rd').value;if(!ids.length||!d)return void($('err').textContent='ใส่เลขพัสดุและวันที่ก่อนบันทึก');b.disabled=true;try{await addRows({k:'ret',file:'เลขรับคืน '+D(d),dict:[[d]]},ids.map(i=>i+',0'));build();$('dlg').close();toast(`เพิ่มเลขรับคืน ${N(ids.length)} เลขแล้ว`)}catch(e){$('err').textContent=e.message;b.disabled=false}},
  stock:()=>{const d=st.day,r=all.filter(x=>live(x)&&x.scan&&(!d||(d.length===7?x.d.startsWith(d):x.d===d))&&(!st.ship||x.c===st.ship));dl('ลงสต๊อก-ส่งจริง-'+(d||'ทุกวัน'),[['เลขพัสดุ'],...r.map(x=>[x.id])]);return 1},
