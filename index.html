@@ -46,6 +46,7 @@ section{background:var(--box);border:1px solid var(--line);border-radius:16px;pa
 tbody tr[data-a]{cursor:pointer}tbody tr[data-a]:hover{background:var(--soft)}td.t{overflow-wrap:anywhere}td input[type=checkbox],.tick{width:20px;height:20px;min-height:0;accent-color:var(--pf)}
 .chk{display:flex;flex-wrap:wrap;gap:8px}.note{background:var(--as);color:var(--a);border-radius:12px;padding:12px 16px}
 .bigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.bigs section>b{display:block;font-size:44px;line-height:1.15;font-weight:800}
+.slip{display:grid;grid-template-columns:24px minmax(150px,1.3fr) minmax(130px,1fr) minmax(140px,1fr) minmax(120px,auto);gap:6px 18px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}.slip:first-of-type{margin-top:12px}.slip .nm b{display:block;font-size:17px}.am small{display:block}.am b{font-size:26px;font-weight:750;line-height:1.35;font-variant-numeric:tabular-nums}.am b.mut{font-size:17px;font-weight:600}.am input{width:150px;max-width:100%;font-size:22px;font-weight:700;padding:3px 10px}.en{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .empty{text-align:center;padding:26px 10px;color:var(--mut)}
 dialog{width:min(580px,100% - 24px);max-height:92dvh;overflow:auto;border:0;border-radius:16px;padding:22px;background:var(--box);color:var(--ink)}dialog::backdrop{background:#0d112a99}dialog label{display:block;margin:13px 0 4px;font-weight:600}dialog input:not([type=checkbox]),dialog select,dialog textarea{width:100%}
 #drop{border:2px dashed var(--p);background:var(--ps);border-radius:14px;padding:26px 14px;text-align:center;cursor:pointer;color:var(--p)}#drop svg{width:26px;height:26px}
@@ -53,13 +54,14 @@ body.over:after{content:"วางไฟล์ได้เลย";position:fixed
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:11px 18px;max-width:calc(100% - 32px);z-index:8}#toast:empty{display:none}
 [hidden]{display:none!important}
 @media(max-width:860px){.dates{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640px){h1{font-size:23px}section{padding:14px}.card b{font-size:27px}.ico{width:32px;height:32px}.ico svg{width:19px;height:19px}.cards{grid-template-columns:1fr 1fr}.cal{gap:3px}.day{min-height:62px;padding:4px 5px}.day span{font-size:13px}nav a{padding-inline:9px;font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 8em;text-align:start}.stack td:before{content:attr(data-l);float:left;width:7.5em;margin-left:-8em;color:var(--mut);font-size:14px}.stack td:empty{display:none}}
+@media(max-width:760px){.slip{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr)}.slip .nm{grid-column:2/-1}.slip .am:nth-of-type(2){grid-column:2}.slip .en{grid-column:2/-1;flex-direction:row;align-items:center;justify-content:space-between}.am b{font-size:23px}}
+@media(max-width:640px){h1{font-size:23px}section{padding:14px}.card b{font-size:27px}.ico{width:32px;height:32px}.ico svg{width:19px;height:19px}.cards{grid-template-columns:1fr 1fr}.cal{gap:3px}.day{min-height:62px;padding:4px 5px}.day span{font-size:13px}nav{gap:0;justify-content:space-between}nav a{padding-inline:4px;font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 8em;text-align:start}.stack td:before{content:attr(data-l);float:left;width:7.5em;margin-left:-8em;color:var(--mut);font-size:14px}.stack td:empty{display:none}}
 </style></head><body>
 <header><div class="w"><div class="row top"><div class="brand"><svg viewBox="0 0 24 24"><path d="M12 22V12M16 17l2 2 4-4M21 11.1V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l1.3-.75M3.3 7 12 12l8.7-5"/></svg><span>Parcel<i>Check</i></span></div>
 <div class="grp"><button data-a="hist">ประวัตินำเข้า</button><button class="pri" data-a="upload"><svg viewBox="0 0 24 24"><path d="M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>นำเข้าไฟล์</button></div></div>
-<nav id="nav"><a href="#home">ภาพรวม</a><a href="#list">รายการพัสดุ</a><a href="#stuck">ไม่เคลื่อนไหว</a><a href="#returns">ตีกลับ</a></nav></div></header>
+<nav id="nav"><a href="#home">ภาพรวม</a><a href="#list">รายการพัสดุ</a><a href="#stuck">ไม่เคลื่อนไหว</a><a href="#returns">ตีกลับ</a><a href="#cod">เงิน COD</a></nav></div></header>
 <main class="w" id="main"><p class="empty">กำลังโหลดข้อมูล…</p></main>
 <dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<input type="file" id="files" multiple accept=".xlsx,.csv,.json" hidden>
+<input type="file" id="files" multiple accept=".xlsx,.xls,.csv,.json" hidden>
 <script src="config.js"></script><script src="store.js"></script><script src="lib.js"></script><script src="app.js"></script>
 </body></html>
