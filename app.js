@@ -119,7 +119,7 @@ function stuck(){
  const base=s.filter(x=>(!st.sd||x.scan===st.sd)&&(!st.sc||x.c===st.sc)),n=k=>base.filter(SF[k]).length,q=st.sq.trim().toUpperCase()
  sshown=base.filter(x=>q?(x.id+' '+x.name+' '+x.sku).toUpperCase().includes(q):SF[st.sf](x)).sort((a,b)=>(still(b)??-1)-(still(a)??-1));if(st.spg*20>=sshown.length)st.spg=0
  const cards=[['all','ส่งทั้งหมด','cp','ตามวันที่ขนส่งรับ'],['done','เซ็นรับแล้ว','cg','จบงาน'],['ret','ตีกลับ','cp','คืนแล้วหรือกำลังคืน'],['wait','รอดูต่อ','ca','นิ่งไม่ถึง 10 วัน'],['lost','สูญหาย / ครบ 10 วัน','cr','ส่งเคลมหรือเช็กซ้ำ'],['none','ยังไม่เช็ก','','ไม่นับเป็นสูญหาย']]
- return `<div class="row"><div><h1>พัสดุไม่เคลื่อนไหว</h1><small>นิ่ง 10 วันขึ้นไปและยังไม่เซ็นรับ = สูญหาย ส่งเคลม โดยเทียบกับตีกลับก่อนเสมอ</small></div><div class="grp"><button data-a="copychk">คัดลอกเลขที่ต้องเช็ก</button><button data-a="csvs">โหลดรายการนี้</button></div></div>
+ return `<div class="row"><div><h1>พัสดุไม่เคลื่อนไหว</h1><small>นิ่ง 10 วันขึ้นไปและยังไม่เซ็นรับ = สูญหาย ส่งเคลม โดยเทียบกับตีกลับก่อนเสมอ</small></div><div class="grp"><button class="pri" data-a="chk">เช็กเลย</button><button data-a="copychk">คัดลอกเลขที่ต้องเช็ก</button><button data-a="csvs">โหลดรายการนี้</button></div></div>
  <div class="grp"><select id="sd" aria-label="วันที่ส่ง">${opt('','ส่งทุกวัน',st.sd)}${ds.map(d=>opt(d,'ส่ง '+D(d)+(chd.includes(d)?' · เช็กแล้ว':''),st.sd)).join('')}</select><select id="sc" aria-label="ขนส่ง">${[['','ทุกขนส่ง'],['J&T','J&T'],['SPX','SPX']].map(x=>opt(...x,st.sc)).join('')}</select><input id="sq" type="search" placeholder="ค้นหาเลขหรือสินค้า" value="${E(st.sq)}" style="flex:1 1 180px"></div>
  <div class="cards">${cards.map(([k,l,c,t])=>card(l,n(k),t,c,'sf:'+k,!q&&st.sf===k)).join('')}</div>
  <section><div class="tabs"><button class="${st.sf==='open'?'on':''}" data-a="sf:open">ต้องตาม ${N(n('open'))}</button><button class="${st.sf==='backx'?'on':''}" data-a="sf:backx">คืนแล้วแต่ยังไม่ลงชีต ${N(n('backx'))}</button><button class="${st.sf==='claim'?'on':''}" data-a="sf:claim">ส่งเคลมไว้ ${N(n('claim'))}</button></div>
@@ -231,7 +231,7 @@ function take(fs){fs=[...fs];if(!fs.length)return;if(!$('res'))upload();busy=bus
   if(/\.json$/i.test(f.name)){await restore(f,say);continue}
  const p=await parse(f)
   if(p.ask){ask(p,el,say);continue}
-  await store(p,f.name,say)}catch(e){say(/[ก-๙]/.test(e.message||'')?e.message:'อ่านไฟล์นี้ไม่ได้ ไฟล์อาจเสียหรือไม่ใช่ Excel','r','ไม่สำเร็จ')}
+  if(await store(p,f.name,say)&&!$('dlg').querySelector('[data-a=chk]'))$('res')?.insertAdjacentHTML('beforebegin','<p style="margin-top:12px"><button class="pri" data-a="chk">เช็กเลย ว่าถึงไหนแล้ว</button></p>')}catch(e){say(/[ก-๙]/.test(e.message||'')?e.message:'อ่านไฟล์นี้ไม่ได้ ไฟล์อาจเสียหรือไม่ใช่ Excel','r','ไม่สำเร็จ')}
 }})}
 async function restore(f,say){ // RESTORE: ไฟล์สำรอง [{_id,...}]
  const L=JSON.parse(await f.text());if(!Array.isArray(L)||!L.every(b=>b&&b._id&&b.k&&b.at))throw Error('ไม่ใช่ไฟล์สำรองของ ParcelCheck')
@@ -244,7 +244,7 @@ async function store(p,name,say){
  if(!p.out.length){if(dup)return say(`${p.label} · มีอยู่แล้วทั้ง ${N(dup)} เลข ไม่ได้เพิ่มซ้ำ`,'g','มีแล้ว');throw Error('ไม่พบเลขพัสดุในไฟล์')}
  const n=p.out.length;await addRows({k:p.k,file:name,dict:p.dict,...(p.names?{names:p.names}:{})},p.out);build();draw()
  const miss=p.k==='scan'?[...p.days].filter(d=>d>=stat.first&&!stat.got[d]?.ready):[]
- say(`${p.label} · เพิ่ม ${N(n)} เลข${dup?' · ซ้ำ '+N(dup):''}${miss.length?' · รอไฟล์รวมส่งวันที่ '+miss.map(D).join(', '):''}`,'g','สำเร็จ')
+ say(`${p.label} · เพิ่ม ${N(n)} เลข${dup?' · ซ้ำ '+N(dup):''}${miss.length?' · รอไฟล์รวมส่งวันที่ '+miss.map(D).join(', '):''}`,'g','สำเร็จ');return p.k==='scan'&&/^J&T/.test(p.label)
 }
 function ask(p,el,say){const i=asks.push([p,say])-1,g=p.h.findIndex(x=>/เลข|tracking|awb/i.test(x));say('ไม่รู้จักรูปแบบไฟล์นี้ เลือกประเภทก่อน','a','รอเลือก')
  el.insertAdjacentHTML('beforeend',`<div style="grid-column:1/-1"><select id="ak${i}" aria-label="ประเภทไฟล์">${[['ready','พร้อมส่ง'],['J&T','J&T รับแล้ว'],['SPX','SPX รับแล้ว'],['ret','เลขรับคืน']].map(x=>opt(...x)).join('')}</select><br><br><input id="ad${i}" type="date" value="${today()}" aria-label="วันที่"><br><br><select id="ac${i}" aria-label="คอลัมน์เลขพัสดุ">${p.h.map((x,j)=>opt(String(j),x||'คอลัมน์ '+(j+1),String(Math.max(g,0)))).join('')}</select><br><br><button class="pri" data-a="askok" data-v="${i}">บันทึกไฟล์นี้</button></div>`)}
@@ -253,12 +253,68 @@ async function askOk(i,btn){const [p,say]=asks[i],k=$('ak'+i).value,d=$('ad'+i).
   if(byId.get(id)?.h.some(y=>y.s===s&&y.d===d)){out.dup=(out.dup||0)+1;continue}out.push(id+','+T.i([d,s,k==='ready'?(id.startsWith('TH')?'SPX':'J&T'):k,p.file.name.replaceAll('~','-'),'']))}
  try{await store({k:k==='ret'?'ret':k==='ready'?'ready':'scan',dict:T.D,out,label:D(d),days:new Set([d])},p.file.name,say);btn.parentNode.remove()}catch(e){say(e.message,'r','ไม่สำเร็จ');btn.disabled=false}}
 
+// ---------- ปุ่มเช็กเลย (J&T) ----------
+// jtBot ถูกแปลงเป็นบุ๊กมาร์ก แล้วทำงานในหน้า J&T VIP ที่ผู้ใช้ล็อกอินเอง: กดค้นหาในหน้านั้นแทนคน ทีละวัน
+// ส่งกลับแค่ เลขพัสดุ สถานะ วันที่ขยับล่าสุด ไม่เก็บชื่อ เบอร์ ที่อยู่ และไม่แตะรหัสผ่าน
+const JT='https://vip.jtexpress.co.th'
+function jtBot(HOME,opt){
+ opt=opt||{};const say=t=>{let b=document.getElementById('pcbot');if(!b){b=document.createElement('div');b.id='pcbot';b.style.cssText='position:fixed;z-index:999999;right:20px;bottom:20px;max-width:340px;background:#6246dd;color:#fff;font:600 16px/1.5 sans-serif;padding:16px 20px;border-radius:14px;box-shadow:0 8px 30px #0005;white-space:pre-line';document.body.append(b)}b.textContent='ParcelCheck\n'+t}
+ if(location.host!=='vip.jtexpress.co.th')return alert('ปุ่มนี้ใช้ในหน้า J&T VIP เท่านั้น เปิด J&T จากปุ่มเช็กเลยในเว็บ ParcelCheck ก่อน')
+ if(window.PCRUN)return say('กำลังเช็กอยู่ รอสักครู่')
+ const W=ms=>new Promise(r=>setTimeout(r,ms)),vis=(q,t)=>[...document.querySelectorAll(q)].find(e=>e.offsetParent&&(t===undefined||e.innerText.trim()===t)),until=async(f,w,n=120)=>{for(let k=0;k<n;k++){const v=f();if(v)return v;await W(400)}throw Error(w)}
+ if(!document.querySelector('a[href="#/order/orderWaybill"]'))return say('ยังไม่ได้ล็อกอิน ล็อกอิน J&T ก่อน แล้วกดบุ๊กมาร์กนี้อีกครั้ง')
+ window.PCRUN=1;const cap=window.PCCAP=[]
+ if(!window.PCHK){window.PCHK=1;const P=XMLHttpRequest.prototype,o=P.open,s=P.send;P.open=function(m,u){this._pu=u;return o.apply(this,arguments)};P.send=function(b){if(/getWaybills|trackingList/.test(this._pu))this.addEventListener('load',()=>{try{window.PCCAP.push({u:this._pu,b:String(b||''),t:typeof this.response==='string'?this.response:JSON.stringify(this.response)})}catch(e){}});return s.apply(this,arguments)}}
+ const op=opt.to||window.opener,home=op&&!op.closed,ask=(m,k)=>new Promise(r=>{const h=e=>{if(e.origin===HOME&&e.data&&e.data.pc===k){removeEventListener('message',h);clearTimeout(t);r(e.data)}},t=setTimeout(()=>{removeEventListener('message',h);r(null)},20000);addEventListener('message',h);op.postMessage(m,HOME)})
+ ;(async()=>{try{
+  let days=opt.days,out=[],gone=0,saved=0
+  if(!days&&home)days=(await ask({pc:'need'},'todo'))?.days
+  if(!days){const a=prompt('เช็กของที่ส่งวันที่เท่าไร (เช่น 2026-12-16 หรือหลายวันคั่นด้วยเว้นวรรค)');days=(a||'').match(/\d{4}-\d\d-\d\d/g)}
+  if(!days||!days.length){say('ยังไม่ได้เลือกวันที่ เลือกวันในหน้าเช็กเลยของ ParcelCheck ก่อน');return}
+  for(let di=0;di<days.length;di++){const d=days[di],hd='วันที่ส่ง '+d.slice(8)+'/'+d.slice(5,7)+' (วันที่ '+(di+1)+' จาก '+days.length+')\n'
+   say(hd+'กำลังดึงรายการ… อย่าปิดหน้านี้');const got=re=>cap.filter(c=>/getWaybills/.test(c.u)&&c.b.includes('"dateType":"3"')&&c.b.includes('"startDate":"'+d+'"')&&re.test(c.b)).at(-1),read=c=>{const j=JSON.parse(c.t);if(!j.data||!j.data.list)throw Error('J&T ไม่ส่งรายการมา อาจหลุดล็อกอิน');return j.data}
+   document.querySelector('a[href="#/order/orderWaybill"]').click();await until(()=>vis('button','ค้นหา'),'เปิดหน้ารายการไม่ได้');await W(3000)
+   if(!vis('.el-date-editor')){(await until(()=>vis('button','การคัดกรองขั้นสูง'),'ไม่เจอปุ่มการคัดกรองขั้นสูง')).click();await until(()=>vis('.el-date-editor'),'ไม่เจอช่องวันที่')}
+   await W(600);(await until(()=>vis('label.el-radio','วันที่ส่ง'),'ไม่เจอตัวเลือกวันที่ส่ง')).click();await W(400)
+   const v=vis('.el-date-editor').__vue__;v.$emit('input',[d,d]);v.$emit('change',[d,d]);await W(500)
+   cap.length=0;vis('button','ค้นหา').click();let pg=read(await until(()=>got(/./),'ค้นหารายการไม่สำเร็จ'));const list=[]
+   if(pg.total>pg.list.length){await W(1000);vis('.el-pagination').__vue__.$emit('size-change',500);pg=read(await until(()=>got(/"pageSize":500\b/),'ดึงรายการไม่สำเร็จ'))}
+   list.push(...pg.list);for(let n=2;n<=(pg.pages||1);n++){say(hd+'ดึงรายการหน้า '+n+' จาก '+pg.pages);await W(1000);vis('.el-pagination').__vue__.$emit('current-change',n);list.push(...read(await until(()=>got(RegExp('"page":'+n+'\\b')),'ดึงหน้า '+n+' ไม่สำเร็จ')).list)}
+   const F=new Map(list.map(r=>[String(r.billcode),r])),rows=[],todo=[];for(const [i,r] of F)String(r.signFlag)==='1'?rows.push([i,'เซ็นรับแล้ว',String(r.signDate||'').slice(0,16)]):todo.push(i)
+   if(todo.length){document.querySelector('a[href="#/service/expressTrack"]').click();await until(()=>vis('textarea'),'เปิดหน้าติดตามไม่ได้');await W(800);const tl=()=>cap.filter(c=>/trackingList/.test(c.u))
+    for(let i=0;i<todo.length;i+=20){say(hd+'ทั้งหมด '+F.size+' เลข เซ็นรับแล้ว '+(F.size-todo.length)+'\nดูเลขที่ยังไม่เซ็น '+Math.min(i+20,todo.length)+' จาก '+todo.length);const ta=vis('textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ta,todo.slice(i,i+20).join(','));ta.dispatchEvent(new Event('input',{bubbles:true}));await W(300);const n=tl().length;vis('button','ค้นหา').click();await until(()=>tl().length>n,'ติดตามพัสดุไม่สำเร็จ')
+     for(const it of JSON.parse(tl().at(-1).t).data?.responseitems||[])for(const t of it.tracesList||[]){const x=(t.details||[]).slice().sort((a,b)=>a.scantime.localeCompare(b.scantime)).at(-1),r=F.get(String(t.billcode));if(!x||!r)continue;const k=x.scantype==='เซ็นรับพัสดุตีกลับ';rows.push([String(t.billcode),k?'ตีกลับ · เซ็นรับคืนแล้ว':(String(r.signFlag)==='2'?'ตีกลับ · ':'ยังไม่เซ็นรับ · ')+x.scantype,x.scantime.slice(0,16)])}
+     await W(1200)}}
+   gone+=F.size-new Set(rows.map(r=>r[0])).size;out.push(...rows)
+   if(home&&rows.length){const a=await ask({pc:'rows',day:d,rows},'ok');if(!a||a.err)throw Error('ส่งผลเข้า ParcelCheck ไม่ได้ '+((a&&a.err)||'หน้าเว็บอาจถูกปิดไปแล้ว'));saved+=a.n}
+  }
+  if(!home&&!opt.done){const u=URL.createObjectURL(new Blob(['\ufeffเลขพัสดุ,สถานะ,เคลื่อนไหวล่าสุด\n'+out.map(r=>r.join(',')).join('\n')])),a=document.createElement('a');a.href=u;a.download='ผลเช็ก-JT.csv';a.click()}
+  opt.done&&opt.done(out,gone);say('เช็กเสร็จแล้ว '+out.length+' เลข'+(home?'\nบันทึกเข้า ParcelCheck แล้ว '+saved+' เลข':'\nได้ไฟล์ ผลเช็ก-JT.csv โยนเข้า ParcelCheck ได้เลย')+(gone?'\nไม่มีข้อมูลติดตาม '+gone+' เลข':'')+'\nถ้ามีอีกบัญชี ออกแล้วล็อกอินบัญชีนั้น แล้วกดบุ๊กมาร์กซ้ำ')
+ }catch(e){opt.fail&&opt.fail(e);say('หยุดกลางทาง: '+e.message+'\nกดบุ๊กมาร์กอีกครั้งเพื่อทำต่อ')}finally{window.PCRUN=0}})()
+}
+const OPEN=['none','wait','recheck','lost','coming'],acc=x=>(x.h.find(e=>e.s===6&&/VIP\d+/.test(e.note))?.note.match(/VIP\d+/)||[''])[0]
+function chkDays(){const o={};for(const x of all)if(x.scan&&x.c==='J&T'&&x.scan<today()&&OPEN.includes(x.cls)){const g=o[x.scan]??={n:0};g.n++;const a=acc(x);g[a]=(g[a]||0)+1}return o}
+let chkSel=null
+function chkPop(){const o=chkDays(),ds=Object.keys(o).sort();if(!chkSel)chkSel=new Set(ds.filter(d=>gap(d,today())>=5))
+ pop('เช็กเลย · J&T',`<p style="margin:10px 0"><b>1. เลือกวันที่ส่งที่จะเช็ก</b><br><small>ติ๊กให้แล้วเฉพาะวันที่ส่งไปเกิน 5 วัน</small></p>${ds.map(d=>`<label class="li" style="margin:0;font-weight:400"><div><b>${D(d)}</b><small>เหลือต้องเช็ก ${N(o[d].n)} เลข${ACC.map(a=>o[d][a]?` · ${a.slice(-4)} ${N(o[d][a])}`:'').join('')}</small></div><input class="tick" type="checkbox" data-cd="${d}" ${chkSel.has(d)?'checked':''}></label>`).join('')||'<p class="empty">ไม่มีเลข J&T ที่ต้องเช็ก</p>'}
+ <p style="margin:16px 0 8px"><b>2. เปิด J&T แล้วล็อกอิน</b></p><button class="pri" data-a="chkgo" ${ds.length?'':'disabled'}>เปิด J&T VIP</button>
+ <p style="margin:16px 0 8px"><b>3. ในหน้า J&T กดบุ๊กมาร์ก "เช็กเลย"</b><br><small>ผลเข้าเว็บนี้เอง อย่าปิดหน้านี้ระหว่างเช็ก ทำทีละบัญชี (0018 แล้วค่อย 0020)</small></p>
+ <div class="note"><b>ทำครั้งแรกครั้งเดียว:</b> ใน Chrome กด Ctrl+Shift+B ให้แถบบุ๊กมาร์กขึ้น แล้วลากปุ่มนี้ไปวางบนแถบ<br><br><a class="bm" data-a="bm" href="${E('javascript:'+encodeURIComponent('('+jtBot+')('+JSON.stringify(location.origin)+')'))}" style="display:inline-block;background:var(--p);color:#fff;padding:9px 18px;border-radius:10px;font-weight:700;text-decoration:none;cursor:grab">เช็กเลย</a></div><p id="chkst" class="cg" role="status" style="margin-top:12px"></p>`)}
+addEventListener('message',async e=>{if(e.origin!==JT||!e.data?.pc)return;const re=m=>e.source.postMessage(m,JT)
+ if(e.data.pc==='need'){for(let i=0;i<40&&!ready;i++)await new Promise(r=>setTimeout(r,400));return re({pc:'todo',days:[...(chkSel||[])].sort()})}
+ if(e.data.pc!=='rows'||!Array.isArray(e.data.rows))return
+ try{if(!ready)throw Error('ข้อมูลยังโหลดไม่เสร็จ');const T=table(),out=[],seen=new Set()
+  for(const r of e.data.rows){const id=cl(r?.[0]),tx=String(r?.[1]??'').slice(0,80),t=String(r?.[2]??''),x=byId.get(id);if(!/^\d{12}$/.test(id)||!tx||!/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(t)||!x?.scan||seen.has(id)||['S','R'].includes(x.chk?.cls))continue;seen.add(id);out.push([id,T.i([today(),kind(tx),tx]),t].join(','))}
+  if(out.length)await addRows({k:'track',file:'เช็ก J&T ส่ง '+D(String(e.data.day).slice(0,10)),dict:T.D},out);build();draw();if($('chkst'))$('chkst').textContent=`ส่ง ${D(e.data.day)} เช็กเข้ามาแล้ว ${N(out.length)} เลข`;toast(`ผลเช็ก J&T ส่ง ${D(e.data.day)} เข้าแล้ว ${N(out.length)} เลข`);re({pc:'ok',n:out.length})
+ }catch(x){re({pc:'ok',err:x.message})}})
+
 // ---------- ดาวน์โหลด ----------
 function xlsx(rows){const x=s=>E(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,''),u=fflate.strToU8,H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',M='http://schemas.openxmlformats.org/',R=M+'officeDocument/2006/relationships'
  return fflate.zipSync({'[Content_Types].xml':u(H+`<Types xmlns="${M}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`),'_rels/.rels':u(H+`<Relationships xmlns="${M}package/2006/relationships"><Relationship Id="r1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),'xl/workbook.xml':u(H+`<workbook xmlns="${M}spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="Sheet1" sheetId="1" r:id="r1"/></sheets></workbook>`),'xl/_rels/workbook.xml.rels':u(H+`<Relationships xmlns="${M}package/2006/relationships"><Relationship Id="r1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`),'xl/worksheets/sheet1.xml':u(H+`<worksheet xmlns="${M}spreadsheetml/2006/main"><cols><col min="1" max="12" width="20" customWidth="1"/></cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">`+r.map((v,j)=>typeof v==='number'?`<c r="${String.fromCharCode(65+j)}${i+1}"><v>${v}</v></c>`:`<c r="${String.fromCharCode(65+j)}${i+1}" t="inlineStr"><is><t xml:space="preserve">${x(v??'')}</t></is></c>`).join('')+'</row>').join('')}</sheetData></worksheet>`)})}
 async function dl(name,rows){const d=await claude.use('downloads');if(!d)return toast('หน้านี้โหลดไฟล์ไม่ได้ ลองเปิดในเบราว์เซอร์');try{await d.save({filename:name+'.xlsx',data:xlsx(rows)});toast('บันทึกไฟล์แล้ว')}catch(e){if(e.code!=='declined')toast('โหลดไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง')}}
 const S3=['ขนส่ง','พร้อมส่ง','สถานะ','หมายเหตุ','ขนส่งรับ','สินค้า','SKU']
 const A={
+ chk:()=>{chkSel=null;chkPop();return 1},bm:()=>{toast('ปุ่มนี้ต้องลากไปวางบนแถบบุ๊กมาร์ก แล้วไปกดในหน้า J&T');return 1},chkgo:()=>{if(!chkSel.size)return void($('err').textContent='เลือกวันที่ก่อน');window.open(JT+'/#/login','pcjt');$('chkst').textContent='เปิด J&T แล้ว รอผลเช็กอยู่…';return 1},
  close:()=>$('dlg').close(),upload,hist,pickf:()=>$('files').click(),open,
  mon:v=>{st.m=v;st.dp=0},od:()=>{st.od=!st.od;st.dp=0},dp:v=>{st.dp+=+v},
  seek:()=>{Object.assign(st,{day:'',f:'all',ship:'',q:'',pg:0});location.hash='list';setTimeout(()=>$('q')?.focus(),80)},extra:()=>{Object.assign(st,{day:'',f:'extra',ship:'',q:'',pg:0});location.hash='list'},
@@ -281,10 +337,10 @@ const A={
  copychk:async()=>{const r=sent().filter(x=>(!st.sd||x.scan===st.sd)&&(!st.sc||x.c===st.sc)&&['lost','recheck','wait','none','coming'].includes(x.cls));try{await navigator.clipboard.writeText(r.map(x=>x.id).join('\n'));toast(`คัดลอก ${N(r.length)} เลขแล้ว`)}catch{toast('คัดลอกไม่ได้ ใช้ปุ่มโหลดรายการแทน')}return 1},
  askok:(v,b)=>{askOk(+v,b);return 1}
 }
-const still1=new Set(['open','upload','hist','pickf','close'])
-document.addEventListener('click',async e=>{if(e.target.closest('[data-tick]'))return;const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const [a,v]=b.dataset.a.split(':');if(await A[a](v??b.dataset.v,b)!==1&&!still1.has(a))draw()})
+const still1=new Set(['chk','bm','chkgo','open','upload','hist','pickf','close'])
+document.addEventListener('click',async e=>{if(e.target.closest('[data-tick]'))return;const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(b.classList.contains('bm'))e.preventDefault();const [a,v]=b.dataset.a.split(':');if(await A[a](v??b.dataset.v,b)!==1&&!still1.has(a))draw()})
 document.addEventListener('keydown',e=>{if(e.target.id==='drop'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('files').click()}})
-document.addEventListener('change',e=>{const t=e.target,i=t.id;if(t.dataset.tick){t.checked?sel.add(t.dataset.tick):sel.delete(t.dataset.tick);return draw()}
+document.addEventListener('change',e=>{const t=e.target,i=t.id;if(t.dataset.cd){t.checked?chkSel.add(t.dataset.cd):chkSel.delete(t.dataset.cd);return}if(t.dataset.tick){t.checked?sel.add(t.dataset.tick):sel.delete(t.dataset.tick);return draw()}
  if(i==='files'){take(t.files);t.value='';return}
  if(i==='tickall'){sel=new Set(t.checked?shown.filter(pend).map(x=>x.id):[]);return draw()}
  const k={month:'m',day:'day',ship:'ship',sd:'sd',sc:'sc',rm:'rm'}[i];if(k){st[k]=t.value;st.pg=st.spg=0;sel.clear();draw()}})
@@ -305,5 +361,5 @@ async function boot(s){Object.assign(st,s||{});draw()
  },()=>{clearTimeout(slow);toast('การเชื่อมต่อข้อมูลหลุด กด F5 เพื่อโหลดใหม่')})
 }
 const hot=window.claude?.hot;hot?.snapshot?.(()=>st);hot?.ready?hot.ready(boot):boot(hot?.data)
-window.PC={st,get all(){return all},get docs(){return docs},live,pend,parse,xlsx,take}
+window.PC={st,get all(){return all},get docs(){return docs},live,pend,parse,xlsx,take,jtBot}
 }
