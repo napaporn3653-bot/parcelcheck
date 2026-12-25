@@ -162,7 +162,7 @@ const pop=(t,b)=>{const g=$('dlg');g.innerHTML=`<div class="row"><h2>${t}</h2><b
 const toast=t=>{$('toast').textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').textContent='',4500)}
 const acts=[[3,'ของหมด · ตัดออกจากยอด'],[2,'แพ็คต่อ'],[8,'พิมพ์ใหม่ · ใช้เลขเดิม'],[7,'ใบงานหาย'],[1,'แพ็คแล้ว รอสแกน'],[10,'ปิดงาน ไม่ส่งแล้ว'],[0,'กลับไปเหลือต้องจัดการ']]
 function form(ids){return `<label for="to">เปลี่ยนสถานะเป็น</label><select id="to">${opt('','เลือกสถานะ',null)}${acts.map(([v,l])=>opt(String(v),l)).join('')}</select><label for="when">วันที่</label><input id="when" type="date" value="${today()}" max="${today()}"><label for="why">หมายเหตุ</label><input id="why" maxlength="120" placeholder="ไม่ใส่ก็ได้"><br><br><button class="pri" data-a="save" data-v="${E(ids.join(','))}">บันทึก ${N(ids.length)} เลข</button>`}
-function open(id){const x=byId.get(id);if(!x)return
+function openOne(id){const x=byId.get(id);if(!x)return
  pop(E(id),`<p>${E(x.c)}${x.name?' · '+E(x.name)+' '+E(x.sku):''}</p><p class="grp" style="margin-top:8px"><span class="bd ${TC[x.s]}">${E(LB[x.s])}</span>${x.scan?`<span class="bd ${CK[x.cls][1]}">${CK[x.cls][0]}</span>`:''}</p>
  ${pend(x)||(x.d&&!x.scan)?form([id]):''}
  ${x.scan?`<label>ติดตามหลังส่ง</label><p>${x.chk?`${x.chk.last?'เคลื่อนไหวล่าสุด '+E(x.chk.last)+' · ':''}${E(x.chk.txt)} · เช็กเมื่อ ${D(x.chk.on)}`:'ยังไม่มีผลเช็ก'}${x.ret?' · บริษัทรับคืน '+D(x.ret):''}</p>${['lost','recheck','wait'].includes(x.cls)||x.claim?`<label for="cst">การเคลม</label><select id="cst">${opt('','ยังไม่ส่งเคลม',x.claim?.st||'')}${Object.entries(CL).map(([k,v])=>opt(k,v,x.claim?.st)).join('')}</select><label for="cno">หมายเหตุเคลม</label><input id="cno" maxlength="120" value="${E(x.claim?.note||'')}"><br><br><button class="pri" data-a="claim" data-v="${E(id)}">บันทึกการเคลม</button>`:''}`:''}
@@ -318,7 +318,7 @@ async function dl(name,rows){const d=await claude.use('downloads');if(!d)return 
 const S3=['ขนส่ง','พร้อมส่ง','สถานะ','หมายเหตุ','ขนส่งรับ','สินค้า','SKU']
 const A={
  chk:()=>{chkSel=null;chkPop();return 1},bm:()=>{toast('ปุ่มนี้ต้องลากไปวางบนแถบบุ๊กมาร์ก แล้วไปกดในหน้า J&T');return 1},chkgo:()=>{if(!chkSel.size)return void($('err').textContent='เลือกวันที่ก่อน');window.open(JT+'/#/login','pcjt');$('chkst').textContent='เปิด J&T แล้ว รอผลเช็กอยู่…';return 1},
- close:()=>$('dlg').close(),upload,hist,pickf:()=>$('files').click(),open,
+ close:()=>$('dlg').close(),upload,hist,pickf:()=>$('files').click(),open:openOne,
  mon:v=>{st.m=v;st.dp=0},od:()=>{st.od=!st.od;st.dp=0},dp:v=>{st.dp+=+v},
  seek:()=>{Object.assign(st,{day:'',f:'all',ship:'',q:'',pg:0});location.hash='list';setTimeout(()=>$('q')?.focus(),80)},extra:()=>{Object.assign(st,{day:'',f:'extra',ship:'',q:'',pg:0});location.hash='list'},
  daypend:v=>{Object.assign(st,{day:v,f:'pend',ship:'',q:'',pg:0});location.hash='list'},span:v=>{st.span=v},sort:v=>{st.sort=v},
