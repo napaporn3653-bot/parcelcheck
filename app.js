@@ -5,6 +5,7 @@
 //  tot: {m:'2026-12', j:ยอดส่ง J&T, s:ยอดส่ง SPX} ยอดส่งทั้งเดือนที่กรอกเอง ตอนนี้ไม่ได้แสดง เก็บไว้เฉย ๆ
 //  cod: ใบโอนเงิน COD {no,acc,d:วันโอน,bank,total,offset,paid,list:"เลข,ยอด,วันส่งถึง;..."}
 //  codok: ผลเช็กเงินเข้า {no,got:ยอดเข้าจริง|null,mis:"เลขที่ไม่ได้รับ"}   codx: ยอด COD ที่ตั้งไว้ จากไฟล์ VIP {list:"เลข,ยอด;..."}
+//  codn: ชื่อผู้รับตามใบโอน {no,list:"เลข,ชื่อ;..."}
 //  ret: dict=[[วันที่รับคืน]] rows="เลข,dict;..."     claim: {id,st,d,note}
 {
 const $=i=>document.getElementById(i),E=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]),N=x=>Number(x).toLocaleString('en-US')
@@ -20,7 +21,7 @@ let db=null,docs=[],all=[],byId=new Map(),stat={},ready=false,sel=new Set(),show
 
 // ---------- รวมข้อมูล ----------
 function build(){
- const ev=new Map(),prod=new Map(),ret=new Map(),chk=new Map(),claim=new Map(),got={},tot={},slip=new Map(),okd=new Map(),exp=new Map(),paid=new Map()
+ const ev=new Map(),prod=new Map(),ret=new Map(),chk=new Map(),claim=new Map(),got={},tot={},slip=new Map(),okd=new Map(),exp=new Map(),paid=new Map(),cname=new Map()
  const put=(id,e)=>{const a=ev.get(id);a?a.push(e):ev.set(id,[e])}
  const see=(id,c)=>{const o=chk.get(id);if(!o||c.on>=o.on)chk.set(id,c)}
  for(const b of docs.filter(b=>!b.off).sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:a._id<b._id?-1:1)){
@@ -28,6 +29,7 @@ function build(){
   if(b.k==='tot'){tot[b.m]=b;continue}
   if(b.k==='cod'){slip.set(b.no,b);continue}
   if(b.k==='codok'){okd.set(b.no,b);continue}
+  if(b.k==='codn'){cname.set(b.no,new Map(b.list.split(';').map(r=>{const i=r.indexOf(',');return [r.slice(0,i),r.slice(i+1)]})));continue}
   if(b.k==='codx'){for(const r of b.list.split(';')){const [i,v]=r.split(',');exp.set(i,+v)}continue}
   for(const r of (b.rows||'').split(';')){if(!r)continue
    const [id,i,t,ni]=r.split(','),x=b.dict[i]
@@ -49,7 +51,7 @@ function build(){
   const x={id,h,d:j?.d,rep:new Set(rd.map(e=>e.d)).size>1,scan:sc?.d,c:sc?.c||j?.c||h.find(e=>e.c)?.c||'ไม่ระบุ',s:sc?6:last?.s??0,note:last?.note||'',status:f?.status||'',name:p[0]||'',sku:p[1]||'',ret:ret.get(id),chk:chk.get(id),claim:claim.get(id)}
   x.cls=x.scan?cls(x):'';return x}).sort((a,b)=>(a.d||'9').localeCompare(b.d||'9')||a.id.localeCompare(b.id))
  for(const b of slip.values())for(const r of b.list.split(';')){const [i,v,d]=r.split(',');paid.set(i,{no:b.no,v:+v,on:d,d:b.d,acc:b.acc})}
- byId=new Map(all.map(x=>[x.id,x]));stat={slip,okd,exp,paid,got,tot,first:all.find(x=>x.d)?.d||'9',ret,last:[...ret.values()].sort().at(-1)}
+ byId=new Map(all.map(x=>[x.id,x]));stat={slip,okd,exp,paid,got,tot,first:all.find(x=>x.d)?.d||'9',ret,last:[...ret.values()].sort().at(-1),cname}
 }
 const still=x=>x.chk?.last?gap(x.chk.last.slice(0,10),today()):null
 function cls(x){
@@ -199,9 +201,9 @@ function cod(){
  ${T.length?`<p class="row" style="margin-top:12px"><b>${N(T.length)} เลข · ${B2(T.reduce((a,r)=>a+(st.cl==='diff'?r.e-r.v:r.e),0))} บาท</b><button data-a="csvc">โหลดรายการนี้</button></p><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>เลขพัสดุ</th><th>สินค้า</th><th>ลูกค้าเซ็นรับ</th><th class="n">ตั้ง COD</th><th class="n">โอนมา</th></tr></thead><tbody>${T.slice(st.cpg*20,st.cpg*20+20).map(r=>`<tr data-a="open" data-v="${E(r.id)}"><td><b>${E(r.id)}</b><small>${E(A4(r.a))}</small></td><td class="t">${E(r.x?.name||'—')}</td><td>${D(r.on)}</td><td class="n">${B2(r.e)}</td><td class="n"><b class="cr">${r.v==null?'ยังไม่มา':B2(r.v)}</b></td></tr>`).join('')}</tbody></table></div>${pager(T.length,st.cpg,'cpg')}`:'<p class="empty">ไม่มีเลขที่ต้องทวงจากไฟล์ที่มีตอนนี้</p>'}</section>`
 }
 let cshown=[]
-function codView(no){const b=slips().find(x=>x.no===no);if(!b)return;const ms=new Set(b.mis.split(' ')),R=b.list.split(';').map(r=>r.split(',')),sm=Math.round((b.paid-R.reduce((a,r)=>a+(ms.has(r[0])?+r[1]:0),0))*100)/100
+function codView(no){const b=slips().find(x=>x.no===no);if(!b)return;const ms=new Set(b.mis.split(' ')),R=b.list.split(';').map(r=>r.split(',')),cn=stat.cname.get(no),sm=Math.round((b.paid-R.reduce((a,r)=>a+(ms.has(r[0])?+r[1]:0),0))*100)/100
  pop(E(A4(b.acc))+' · โอน '+D(b.d),`<p style="margin:8px 0"><small>${E(no)}<br>เอาติ๊กออกเฉพาะเลขที่เงินไม่มา แล้วกดบันทึก ยอดเข้าจริงจะคิดให้เอง</small></p>${b.got!=null&&b.got!==sm?`<p class="note">ตอนนี้พิมพ์ยอดเข้าจริงไว้ ${B2(b.got)} บาท ต่างจากที่ติ๊กรายเลข ถ้ากดบันทึกตรงนี้จะใช้ยอดจากที่ติ๊กแทน</p>`:''}<p class="row" style="position:sticky;top:-22px;background:var(--box);padding:10px 0;z-index:1"><b style="font-size:20px"><span id="cvs">${B2(sm)}</span> / ${B2(b.paid)}</b><button class="pri" data-a="codsave" data-v="${E(no)}">บันทึกว่าได้รับ</button></p>
- ${R.map(([i,v,d])=>{const e=stat.exp.get(i),x=byId.get(i);return `<label class="li" style="margin:0;font-weight:400;grid-template-columns:auto minmax(0,1fr) auto"><input class="tick" type="checkbox" data-cv="${E(i)}" data-n="${v}" ${ms.has(i)?'':'checked'}><div><b>${E(i)}</b><small>ลูกค้ารับ ${D(d)}${x?.name?' · '+E(x.name):''}${e!=null&&Math.abs(e-v)>.005?` · <span class="cr">ตั้ง COD ไว้ ${B2(e)}</span>`:''}</small></div><b>${B2(v)}</b></label>`}).join('')}`)}
+ ${R.map(([i,v,d])=>{const e=stat.exp.get(i),x=byId.get(i);return `<label class="li" style="margin:0;font-weight:400;grid-template-columns:auto minmax(0,1fr) auto"><input class="tick" type="checkbox" data-cv="${E(i)}" data-n="${v}" ${ms.has(i)?'':'checked'}><div><b>${E(i)}</b><small>ลูกค้ารับ ${D(d)}${x?.name?' · '+E(x.name):''}${cn?.get(i)?' · '+E(cn.get(i)):''}${e!=null&&Math.abs(e-v)>.005?` · <span class="cr">ตั้ง COD ไว้ ${B2(e)}</span>`:''}</small></div><b>${B2(v)}</b></label>`}).join('')}`)}
 async function codSet(no,got,mis){await add({k:'codok',no,got,mis:mis||''});build()}
 
 // ---------- หน้าต่าง ----------
@@ -272,11 +274,11 @@ function parseCod(rows,file){
  const at=k=>{for(const r of rows){const i=r.findIndex(c=>String(c??'').trim()===k);if(i>=0)return String(r.slice(i+1).find(c=>String(c??'').trim())??'').trim()}return ''},nu=v=>+String(v??'').replace(/[^\d.-]/g,'')
  const no=(rows.flat().map(c=>String(c??'')).find(c=>/COD-VIP\d+/.test(c))||file.name).match(/COD-VIP\d+/)?.[0]||file.name,ac=rows.flat().map(c=>String(c??'').trim()).find(c=>/^VIP\d{10}$/.test(c))||'',d=dmy(at('Transfer Date'))
  const hi=rows.findIndex(r=>r.some(c=>/^Tracking no/i.test(String(c??'').trim()))&&r.some(c=>/^COD Amount/i.test(String(c??'').trim())));if(hi<0||!d||!ac)throw Error('ใบโอน COD ไฟล์นี้หัวตารางไม่ตรงแบบที่รู้จัก')
- const h=rows[hi].map(c=>String(c??'').trim()),ci=h.findIndex(c=>/^Tracking no/i.test(c)),ca=h.findIndex(c=>/^COD Amount/i.test(c)),cd=h.findIndex(c=>/^Destination/i.test(c)),out=[];let s=0
- for(const r of rows.slice(hi+1)){const id=cl(r[ci]);if(!/^\d{12}$/.test(id))continue;const v=nu(r[ca]);if(!Number.isFinite(v))throw Error('อ่านยอดเงินของเลข '+id+' ไม่ได้');s+=v;out.push([id,v,dmy(ts(r[cd]))].join(','))}
+ const h=rows[hi].map(c=>String(c??'').trim()),ci=h.findIndex(c=>/^Tracking no/i.test(c)),ca=h.findIndex(c=>/^COD Amount/i.test(c)),cd=h.findIndex(c=>/^Destination/i.test(c)),cp=h.findIndex(c=>/^Recipient Name/i.test(c)),nm=[],out=[];let s=0
+ for(const r of rows.slice(hi+1)){const id=cl(r[ci]);if(!/^\d{12}$/.test(id))continue;const v=nu(r[ca]);if(!Number.isFinite(v))throw Error('อ่านยอดเงินของเลข '+id+' ไม่ได้');s+=v;out.push([id,v,dmy(ts(r[cd]))].join(','));const p=cp<0?'':String(r[cp]??'').replace(/[;,\s]+/g,' ').trim().slice(0,60);if(p)nm.push(id+','+p)}
  s=Math.round(s*100)/100;const tt=nu(at('Total COD Amount'))||s,offset=nu(at('Freight Offset Amount'))||0,ap=at('Actual Amount Paid'),paid=ap?nu(ap):Math.round((tt-offset)*100)/100
  if(!out.length)throw Error('ไม่พบเลขพัสดุในใบโอน COD')
- return {cod:{no,acc:ac,d,bank:at('COD Bank name'),total:tt,offset,paid,n:out.length,list:out.join(';')},sum:s}}
+ return {cod:{no,acc:ac,d,bank:at('COD Bank name'),total:tt,offset,paid,n:out.length,list:out.join(';')},sum:s,nm}}
 async function parse(file){
  const xl=/\.xlsx$/i.test(file.name),old=/\.xls$/i.test(file.name);let rows=old?readXls(new Uint8Array(await file.arrayBuffer()))[0].rows:xl?await readXlsxFile(file):Papa.parse(await file.text(),{skipEmptyLines:'greedy'}).data,T=table(),out=[],h=(rows[0]||[]).map(x=>String(x??'').trim())
  if(xl&&/^Report Download Time/.test(h[0]||'')&&rows.length===1){const z=fflate.unzipSync(new Uint8Array(await file.arrayBuffer())),p='xl/worksheets/sheet1.xml';z[p]=fflate.strToU8(fflate.strFromU8(z[p]).replace(/<dimension\b[^>]*>(?:<\/dimension>)?/,''));rows=await readXlsxFile(fflate.zipSync(z,{level:0}).buffer)}
@@ -334,7 +336,7 @@ async function restore(f,say){ // RESTORE: ไฟล์สำรอง [{_id,...
   if(!docs.some(d=>d._id===_id))docs.push({...v,_id})}
  build();draw();say(`กู้ข้อมูลแล้ว ${N(todo.length)} ชุด${L.length-todo.length?' · มีอยู่แล้ว '+N(L.length-todo.length):''}`,'g','สำเร็จ')}
 async function store(p,name,say){
- if(p.cod){const b=p.cod;if(stat.slip.has(b.no))return say(`ใบโอน COD ${A4(b.acc)} โอน ${D(b.d)} · มีอยู่แล้ว ไม่ได้เพิ่มซ้ำ`,'g','มีแล้ว')
+ if(p.cod){const b=p.cod,nn=p.nm.length&&!stat.cname.has(b.no);if(nn){await add({k:'codn',no:b.no,list:p.nm.join(';')});build()}if(stat.slip.has(b.no))return say(`ใบโอน COD ${A4(b.acc)} โอน ${D(b.d)} · มีอยู่แล้ว ไม่ได้เพิ่มซ้ำ${nn?` · เพิ่มชื่อลูกค้า ${N(p.nm.length)} เลข`:''}`,'g','มีแล้ว')
   await add({k:'cod',file:name,...b});build();st.cm=b.d.slice(0,7);draw();const bad=Math.abs(p.sum-b.total)>.005
   return say(`ใบโอน COD ${A4(b.acc)} โอน ${D(b.d)} · ${N(b.n)} เลข ${B2(b.paid)} บาท${bad?` · ระวัง รวมรายเลขได้ ${B2(p.sum)} ไม่ตรงกับหัวใบ ${B2(b.total)}`:''} · ไปติ๊กรับที่หน้าเงิน COD`,bad?'a':'g',bad?'ยอดไม่ตรง':'สำเร็จ')}
  if(p.cx?.length){for(let i=0;i<p.cx.length;i+=4000)await add({k:'codx',list:p.cx.slice(i,i+4000).join(';')});build();draw()}
