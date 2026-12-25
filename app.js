@@ -151,8 +151,9 @@ function retlog(){ // เลขที่บริษัทรับคืนต�
  <p style="margin-top:10px"><b>${q?'ผลค้นหาทุกเดือน':day?'รับคืน '+D(day):'รับคืนทั้งเดือน'} · ${N(rshown.length)} เลข</b></p>
  <div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>เลขพัสดุ</th><th>รับคืน</th><th>ส่งออก</th><th>สินค้า</th></tr></thead><tbody>${rshown.slice(st.rpg*20,st.rpg*20+20).map(([i,d])=>{const x=byId.get(i);return `<tr><td><b>${E(i)}</b><small>${cr(i)}</small></td><td>${D(d)}</td><td>${x?.scan?D(x.scan):'—'}</td><td class="t">${E(x?.name||'—')}<small>${E(x?.sku||'')}</small></td></tr>`}).join('')||`<tr><td colspan="4"><p class="empty">${q?'ไม่พบเลขนี้ในชีตตีกลับ':'ไม่มีเลข'}</p></td></tr>`}</tbody></table></div>${pager(rshown.length,st.rpg,'rpg')}</section>`
 }
+// แท็บ "ตามวันที่ส่ง · จากผลเช็ก" ถูกซ่อนไว้ตามที่ขอ 25 ธ.ค. 69 เปิดคืนได้โดยใส่ปุ่ม data-a=rt data-v=d กลับ
 function returns(){
- const top=(sub,right)=>`<div class="row"><div><h1>ตีกลับ</h1><small>${sub}</small></div><div class="grp">${right}<button data-a="addret">เพิ่มเลขรับคืน</button></div></div><div class="seg" style="align-self:flex-start;width:fit-content;max-width:100%"><button class="${st.rt==='m'?'on':''}" data-a="rt" data-v="m">รายเดือน · จากชีต</button><button class="${st.rt==='d'?'on':''}" data-a="rt" data-v="d">ตามวันที่ส่ง · จากผลเช็ก</button></div>`
+ const top=(sub,right)=>`<div class="row"><div><h1>ตีกลับ</h1><small>${sub}</small></div><div class="grp">${right}<button data-a="addret">เพิ่มเลขรับคืน</button></div></div>`
  if(st.rt==='m')return top('คิดจากเลขที่บริษัทรับคืนในแต่ละเดือน','')+retlog()
  const s0=sent(),ms=[...new Set(s0.map(x=>x.scan))].sort().reverse(),s=s0.filter(x=>!st.rm||x.scan===st.rm),un=s.filter(x=>x.cls==='none').length
  const P=prods(s).filter(p=>p.r).sort((a,b)=>st.sort==='n'?b.r-a.r||b.t-a.t:b.r/b.t-a.r/a.t||b.r-a.r),tp=prods(s).filter(p=>p.r).sort((a,b)=>b.r-a.r||b.r/b.t-a.r/a.t).slice(0,8),mx=Math.max(1,...tp.map(p=>p.r))
