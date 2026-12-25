@@ -2,6 +2,7 @@
 // {k, at, file, n, dict, rows, names?, off?}
 //  ready/scan/act: dict=[[วันที่,s,ขนส่ง,โน้ต(~=เวลา),สถานะ]] rows="เลข,dict,เวลา,names;..."
 //  track: dict=[[วันที่เช็ก,กลุ่ม S/R/B/O,ข้อความสถานะ]] rows="เลข,dict,เคลื่อนไหวล่าสุด;..."
+//  tot: {m:'2026-12', j:ยอดส่ง J&T, s:ยอดส่ง SPX} ยอดส่งทั้งเดือนที่กรอกเอง ใช้คิด % รายเดือน
 //  ret: dict=[[วันที่รับคืน]] rows="เลข,dict;..."     claim: {id,st,d,note}
 {
 const $=i=>document.getElementById(i),E=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]),N=x=>Number(x).toLocaleString('en-US')
@@ -12,16 +13,17 @@ const IC={box:'<path d="M11 21.7a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7V8a2 2 0 0 0-1
 const closed=s=>s===3||s===10||s===14
 const CK={lost:['สูญหาย ส่งเคลม','r'],recheck:['ครบ 10 วัน เช็กซ้ำก่อนเคลม','r'],wait:['รอดูต่อ','a'],done:['ลูกค้าเซ็นรับแล้ว','g'],back:['ตีกลับถึงบริษัท','p'],backx:['ขนส่งบอกคืนแล้ว ยังไม่ลงชีต','a'],coming:['กำลังตีกลับ','p'],none:['ยังไม่เช็ก','']}
 const CL={sent:'ส่งเคลมแล้ว',paid:'ได้เงินเคลมแล้ว',no:'ปฏิเสธเคลม'},ACC=['VIP8191120018','VIP8191120020']
-const st={m:today().slice(0,7),span:'month',day:'',f:'0',ship:'',q:'',pg:0,sd:'',sc:'',sf:'open',sq:'',spg:0,rm:'',rl:'',rd:'',rq:'',rpg:0,sort:'n',dp:0,od:false}
+const st={m:today().slice(0,7),span:'month',day:'',f:'0',ship:'',q:'',pg:0,sd:'',sc:'',sf:'open',sq:'',spg:0,rm:'',rt:'m',rl:'',rd:'',rq:'',rpg:0,sort:'n',dp:0,od:false}
 let db=null,docs=[],all=[],byId=new Map(),stat={},ready=false,sel=new Set(),shown=[],sshown=[],rshown=[],asks=[]
 
 // ---------- รวมข้อมูล ----------
 function build(){
- const ev=new Map(),prod=new Map(),ret=new Map(),chk=new Map(),claim=new Map(),got={}
+ const ev=new Map(),prod=new Map(),ret=new Map(),chk=new Map(),claim=new Map(),got={},tot={}
  const put=(id,e)=>{const a=ev.get(id);a?a.push(e):ev.set(id,[e])}
  const see=(id,c)=>{const o=chk.get(id);if(!o||c.on>=o.on)chk.set(id,c)}
  for(const b of docs.filter(b=>!b.off).sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:a._id<b._id?-1:1)){
   if(b.k==='claim'){claim.set(b.id,b);continue}
+  if(b.k==='tot'){tot[b.m]=b;continue}
   for(const r of (b.rows||'').split(';')){if(!r)continue
    const [id,i,t,ni]=r.split(','),x=b.dict[i]
    if(b.k==='track')see(id,{on:x[0],cls:x[1],txt:x[2],last:t||''})
@@ -41,7 +43,7 @@ function build(){
   const p=(prod.get(id)||'').split('|'),f=h.findLast(e=>e.status)
   const x={id,h,d:j?.d,rep:new Set(rd.map(e=>e.d)).size>1,scan:sc?.d,c:sc?.c||j?.c||h.find(e=>e.c)?.c||'ไม่ระบุ',s:sc?6:last?.s??0,note:last?.note||'',status:f?.status||'',name:p[0]||'',sku:p[1]||'',ret:ret.get(id),chk:chk.get(id),claim:claim.get(id)}
   x.cls=x.scan?cls(x):'';return x}).sort((a,b)=>(a.d||'9').localeCompare(b.d||'9')||a.id.localeCompare(b.id))
- byId=new Map(all.map(x=>[x.id,x]));stat={got,first:all.find(x=>x.d)?.d||'9',ret,last:[...ret.values()].sort().at(-1)}
+ byId=new Map(all.map(x=>[x.id,x]));stat={got,tot,first:all.find(x=>x.d)?.d||'9',ret,last:[...ret.values()].sort().at(-1)}
 }
 const still=x=>x.chk?.last?gap(x.chk.last.slice(0,10),today()):null
 function cls(x){
@@ -126,12 +128,16 @@ function stuck(){
 const back=x=>['back','backx','coming'].includes(x.cls)
 function prods(s){const o={};for(const x of s){if(!x.name&&!x.sku)continue;const k=(x.sku.split(';')[0].trim()||x.name),g=o[k]??={k,name:x.name,t:0,r:0};g.t++;if(back(x))g.r++}return Object.values(o)}
 function retlog(){ // เลขที่บริษัทรับคืนตามชีต นับตามวันที่รับคืน
- const R=[...(stat.ret||[])];if(!R.length)return ''
+ const R=[...(stat.ret||[])];if(!R.length)return '<section class="empty">ยังไม่มีเลขรับคืน โยนชีตตีกลับ (Excel) เข้ามาได้เลย</section>'
  const cr=i=>i.startsWith('TH')?'SPX':'J&T',ms=[...new Set(R.map(r=>r[1].slice(0,7)))].sort(),m=ms.includes(st.rl)?st.rl:ms.at(-1),l=R.filter(r=>r[1].startsWith(m)),g={},q=st.rq.trim().toUpperCase(),w=q.split(/[\s,;]+/)
  for(const [i,d] of l){const o=g[d]??={j:0,s:0};cr(i)==='SPX'?o.s++:o.j++}
  const ds=Object.keys(g).sort(),mx=Math.max(1,...ds.map(d=>g[d].j+g[d].s)),h=n=>n?Math.max(3,n/mx*245):0,sp=l.filter(r=>cr(r[0])==='SPX').length,day=g[st.rd]?st.rd:''
  rshown=(q?R.filter(r=>{const x=byId.get(r[0]);return w.some(k=>(r[0]+' '+(x?.name||'')+' '+(x?.sku||'')).toUpperCase().includes(k))}):l.filter(r=>!day||r[1]===day)).sort((a,b)=>b[1].localeCompare(a[1])||a[0].localeCompare(b[0]));if(st.rpg*20>=rshown.length)st.rpg=0
- return `<section><div class="row"><div><h2>เลขที่บริษัทรับคืน ตามชีตตีกลับ</h2><small>นับตามวันที่รับคืน เลขที่ลงซ้ำนับครั้งเดียว</small></div><div class="tabs">${ms.map(x=>`<button class="${x===m?'on':''}" data-a="rl" data-v="${x}">${E(MN(x))} <b>${N(R.filter(r=>r[1].startsWith(x)).length)}</b></button>`).join('')}</div></div>
+ const T=stat.tot?.[m]||{},lastd=ds.at(-1),box=(c,n,t)=>`<section><span class="key ${c==='SPX'?'sx':'jt'}">${c} ตีกลับ</span><b>${t?pc(n,t):'—'}</b><small>${t?`${N(n)} จากยอดส่ง ${N(t)} เลข`:`รับคืน ${N(n)} เลข · ใส่ยอดส่งทั้งเดือนก่อน ถึงจะคิด % ได้`}<br>เป็น ${pc(n,l.length)} ของที่ตีกลับมาทั้งเดือน</small></section>`
+ return `<section><div class="row"><div class="tabs">${ms.map(x=>`<button class="${x===m?'on':''}" data-a="rl" data-v="${x}">${E(MN(x))} <b>${N(R.filter(r=>r[1].startsWith(x)).length)}</b></button>`).join('')}</div><button class="${T.j||T.s?'':'pri'}" data-a="tot" data-v="${m}">${T.j||T.s?'แก้ยอดส่ง':'ใส่ยอดส่งทั้งเดือน'}</button></div></section>
+ <div class="bigs">${box('J&T',l.length-sp,T.j)}${box('SPX',sp,T.s)}</div>
+ <p><small>% รายเดือน = เลขที่รับคืนในเดือน ÷ ยอดส่งในเดือน เป็นค่าประมาณ เพราะบางเลขที่คืนมาส่งไปตั้งแต่เดือนก่อน</small></p>
+ <section><h2>เลขที่บริษัทรับคืน ตามชีตตีกลับ</h2><small>นับตามวันที่รับคืน ลงถึง ${D(lastd)} · เลขที่ลงซ้ำนับครั้งเดียว</small>
  <div class="grp" style="margin-top:12px"><b>${E(MN(m))} รับคืน ${N(l.length)} เลข</b><span class="key jt">J&T ${N(l.length-sp)}</span><span class="key sx">SPX ${N(sp)}</span><small>กดที่แท่งเพื่อดูเลขของวันนั้น</small></div>
  <div class="chart" style="height:310px">${ds.map(d=>{const v=g[d];return `<button class="col" data-a="rd" data-v="${d}" aria-pressed="${d===day}" ${d===day?'style="background:var(--ps)"':''} title="${D(d)} J&T ${N(v.j)} · SPX ${N(v.s)}">${N(v.j+v.s)}<div class="st">${v.s?`<i class="kf sx" style="height:${h(v.s)}px"></i>`:''}${v.j?`<i class="kf jt" style="height:${h(v.j)}px"></i>`:''}</div><span>${+d.slice(8)}</span></button>`}).join('')}</div>
  <div class="grp" style="margin-top:14px"><input id="rq" type="search" placeholder="ค้นหาเลขว่าตีกลับมาหรือยัง (ทุกเดือน)" aria-label="ค้นหาเลขรับคืน" value="${E(st.rq)}" style="flex:1 1 220px">${day&&!q?`<button data-a="rd" data-v="">ดูทั้งเดือน</button>`:''}<button data-a="csvr" ${rshown.length?'':'disabled'}>โหลดรายการนี้</button></div>
@@ -139,14 +145,15 @@ function retlog(){ // เลขที่บริษัทรับคืนต�
  <div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>เลขพัสดุ</th><th>รับคืน</th><th>ส่งออก</th><th>สินค้า</th></tr></thead><tbody>${rshown.slice(st.rpg*20,st.rpg*20+20).map(([i,d])=>{const x=byId.get(i);return `<tr><td><b>${E(i)}</b><small>${cr(i)}</small></td><td>${D(d)}</td><td>${x?.scan?D(x.scan):'—'}</td><td class="t">${E(x?.name||'—')}<small>${E(x?.sku||'')}</small></td></tr>`}).join('')||`<tr><td colspan="4"><p class="empty">${q?'ไม่พบเลขนี้ในชีตตีกลับ':'ไม่มีเลข'}</p></td></tr>`}</tbody></table></div>${pager(rshown.length,st.rpg,'rpg')}</section>`
 }
 function returns(){
+ const top=(sub,right)=>`<div class="row"><div><h1>ตีกลับ</h1><small>${sub}</small></div><div class="grp">${right}<button data-a="addret">เพิ่มเลขรับคืน</button></div></div><div class="seg" style="align-self:flex-start;width:fit-content;max-width:100%"><button class="${st.rt==='m'?'on':''}" data-a="rt" data-v="m">รายเดือน · จากชีต</button><button class="${st.rt==='d'?'on':''}" data-a="rt" data-v="d">ตามวันที่ส่ง · จากผลเช็ก</button></div>`
+ if(st.rt==='m')return top('คิดจากเลขที่บริษัทรับคืนในแต่ละเดือน','')+retlog()
  const s0=sent(),ms=[...new Set(s0.map(x=>x.scan))].sort().reverse(),s=s0.filter(x=>!st.rm||x.scan===st.rm),un=s.filter(x=>x.cls==='none').length
- const P=prods(s).filter(p=>p.r).sort((a,b)=>st.sort==='n'?b.r-a.r||b.t-a.t:b.r/b.t-a.r/a.t||b.r-a.r),top=prods(s).filter(p=>p.r).sort((a,b)=>b.r-a.r||b.r/b.t-a.r/a.t).slice(0,8),mx=Math.max(1,...top.map(p=>p.r))
+ const P=prods(s).filter(p=>p.r).sort((a,b)=>st.sort==='n'?b.r-a.r||b.t-a.t:b.r/b.t-a.r/a.t||b.r-a.r),tp=prods(s).filter(p=>p.r).sort((a,b)=>b.r-a.r||b.r/b.t-a.r/a.t).slice(0,8),mx=Math.max(1,...tp.map(p=>p.r))
  const big=c=>{const a=s.filter(x=>x.c===c),r=a.filter(back),h=k=>r.filter(x=>x.cls===k).length,u=a.filter(x=>x.cls==='none').length;return `<section><span class="key ${c==='SPX'?'sx':'jt'}">${c} ตีกลับ</span><b>${a.length?pc(r.length,a.length):'—'}</b><small>${a.length?`${N(r.length)} จาก ${N(a.length)} เลข · ลงชีตแล้ว ${N(h('back'))} · ขนส่งบอกคืนแต่ยังไม่ลงชีต ${N(h('backx'))} · กำลังคืน ${N(h('coming'))}${u?`<br>ยังไม่เช็ก ${N(u)} เลข ตัวเลขนี้อาจเพิ่มขึ้น`:''}`:'ยังไม่มีไฟล์ของช่วงนี้'}</small></section>`}
- return `<div class="row"><div><h1>ตีกลับ</h1><small>คิดจากเลขที่ขนส่งรับไปในวันที่เลือก${stat.last?' · ชีตรับคืนล่าสุดลงถึง '+D(stat.last):''}</small></div><div class="grp"><select id="rm" aria-label="วันที่ส่ง">${opt('','ส่งทุกวัน',st.rm)}${ms.map(d=>opt(d,'ส่ง '+D(d),st.rm)).join('')}</select><button data-a="addret">เพิ่มเลขรับคืน</button></div></div>
+ return top('คิดจากเลขที่ขนส่งรับไปในวันที่เลือก แล้วดูว่ากลับมากี่เลข'+(stat.last?' · ชีตรับคืนล่าสุดลงถึง '+D(stat.last):''),`<select id="rm" aria-label="วันที่ส่ง">${opt('','ส่งทุกวัน',st.rm)}${ms.map(d=>opt(d,'ส่ง '+D(d),st.rm)).join('')}</select>`)+`
  <div class="bigs">${big('J&T')}${big('SPX')}</div>
- ${retlog()}
  ${un&&un<s.length?`<p class="note">มี ${N(un)} จาก ${N(s.length)} เลขที่ยังไม่ได้เช็กสถานะ เลือกวันที่เช็กครบแล้วจะได้ % ที่แม่นกว่า</p>`:''}
- <section><h2>สินค้าที่ตีกลับมากที่สุด</h2><small>ตัวเลขบนแท่งคือจำนวนชิ้นที่ตีกลับ</small>${top.length?`<div class="chart">${top.map(p=>`<div class="col" style="flex-basis:84px;max-width:130px" title="${E(p.name)} ${E(p.k)}">${N(p.r)}<div class="st"><i style="height:${Math.max(4,p.r/mx*240)}px;background:var(--p)"></i></div><span style="white-space:normal;text-align:center;line-height:1.25;height:2.5em;overflow:hidden">${E(p.name||p.k)}</span></div>`).join('')}</div>`:'<p class="empty">ยังไม่มีสินค้าตีกลับในช่วงนี้</p>'}</section>
+ <section><h2>สินค้าที่ตีกลับมากที่สุด</h2><small>ตัวเลขบนแท่งคือจำนวนชิ้นที่ตีกลับ</small>${tp.length?`<div class="chart">${tp.map(p=>`<div class="col" style="flex-basis:84px;max-width:130px" title="${E(p.name)} ${E(p.k)}">${N(p.r)}<div class="st"><i style="height:${Math.max(4,p.r/mx*240)}px;background:var(--p)"></i></div><span style="white-space:normal;text-align:center;line-height:1.25;height:2.5em;overflow:hidden">${E(p.name||p.k)}</span></div>`).join('')}</div>`:'<p class="empty">ยังไม่มีสินค้าตีกลับในช่วงนี้</p>'}</section>
  <section><div class="row"><h2>แยกตามสินค้า</h2><div class="seg"><button class="${st.sort==='n'?'on':''}" data-a="sort" data-v="n">จำนวนมากสุด</button><button class="${st.sort==='p'?'on':''}" data-a="sort" data-v="p">% มากสุด</button></div></div><small>ชื่อสินค้ามาจากไฟล์ J&T VIP ส่วนไฟล์ SPX ไม่มีชื่อสินค้า</small>
  <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>สินค้า</th><th class="n">ส่ง</th><th class="n">ตีกลับ</th><th class="n">%</th></tr></thead><tbody>${P.map(p=>`<tr><td class="t"><b>${E(p.name||'—')}</b><small>${E(p.k)}</small></td><td class="n">${N(p.t)}</td><td class="n">${N(p.r)}</td><td class="n"><b>${pc(p.r,p.t)}</b>${p.t<20?'<small>ข้อมูลยังน้อย</small>':''}</td></tr>`).join('')||'<tr><td colspan="4"><p class="empty">ไม่มีข้อมูล</p></td></tr>'}</tbody></table></div></section>`
 }
@@ -259,13 +266,15 @@ const A={
  daypend:v=>{Object.assign(st,{day:v,f:'pend',ship:'',q:'',pg:0});location.hash='list'},span:v=>{st.span=v},sort:v=>{st.sort=v},
  day:v=>{Object.assign(st,{day:v,f:all.some(x=>x.d===v&&pend(x))?'pend':'done',ship:'',q:'',pg:0});location.hash='list'},
  go:v=>{Object.assign(st,{day:st.m,f:v,ship:'',q:'',pg:0});location.hash='list'},allpend:()=>{Object.assign(st,{day:'',f:'pend',ship:'',q:'',pg:0});location.hash='list'},
- f:v=>{st.f=v;st.fq=v!=='find';st.pg=0;sel.clear()},rl:v=>{st.rl=v;st.rd=st.rq='';st.rpg=0},rd:v=>{st.rd=st.rd===v?'':v;st.rq='';st.rpg=0},rpg:v=>{st.rpg+=+v},sf:v=>{st.sf=v;st.sq='';st.spg=0},pg:v=>{st.pg+=+v},spg:v=>{st.spg+=+v},
+ f:v=>{st.f=v;st.fq=v!=='find';st.pg=0;sel.clear()},rt:v=>{st.rt=v},rl:v=>{st.rl=v;st.rd=st.rq='';st.rpg=0},rd:v=>{st.rd=st.rd===v?'':v;st.rq='';st.rpg=0},rpg:v=>{st.rpg+=+v},sf:v=>{st.sf=v;st.sq='';st.spg=0},pg:v=>{st.pg+=+v},spg:v=>{st.spg+=+v},
  many:()=>{pop('เปลี่ยนสถานะหลายเลข',`<p>เลือกไว้ ${N(sel.size)} เลข</p>${form([...sel])}`);return 1},
  async save(v,b){const s=$('to').value,d=$('when').value,note=$('why').value.trim();if(s==='')return void($('err').textContent='เลือกสถานะก่อนบันทึก');if(!d)return void($('err').textContent='เลือกวันที่ก่อนบันทึก')
   const ids=v.split(',');b.disabled=true;try{await addRows({k:'act',dict:[[d,+s,'',note.replaceAll('~','-'),'']]},ids.map(i=>i+',0'));sel.clear();build();$('dlg').close();toast(`บันทึก ${N(ids.length)} เลขแล้ว ยกเลิกได้ที่ประวัตินำเข้า`)}catch(e){$('err').textContent=e.message;b.disabled=false}},
  async claim(v,b){const s=$('cst').value;b.disabled=true;try{await add({k:'claim',id:v,st:s,d:today(),note:$('cno').value.trim()});build();$('dlg').close();toast('บันทึกการเคลมแล้ว')}catch(e){$('err').textContent=e.message;b.disabled=false}},
  async off(v,b){b.disabled=true;const g=docs.filter(x=>(x.grp||x._id)===v),to=!g[0].off;try{for(const x of g){await db.doc('log/'+x._id).update({off:to});x.off=to}build();hist()}catch{$('err').textContent='แก้ไม่สำเร็จ ลองใหม่อีกครั้ง'}},
  backup:async()=>{const d=await claude.use('downloads');try{await d.save({filename:'ParcelCheck-สำรอง-'+today()+'.json',data:JSON.stringify(docs)});toast('บันทึกไฟล์สำรองแล้ว')}catch(e){if(e?.code!=='declined')toast('สำรองไม่สำเร็จ ลองใหม่อีกครั้ง')}return 1},
+ tot:v=>{const T=stat.tot?.[v]||{};pop('ยอดส่งทั้งเดือน '+E(MN(v)),`<label for="tj">J&T ส่งไปกี่เลข</label><input id="tj" type="number" min="0" step="1" inputmode="numeric" value="${T.j||''}"><label for="tx">SPX (ช้อปปี้) ส่งไปกี่เลข</label><input id="tx" type="number" min="0" step="1" inputmode="numeric" value="${T.s||''}"><br><br><button class="pri" data-a="totok" data-v="${v}">บันทึก</button><p><small>ถ้าเดือนยังไม่จบ ใส่ยอดส่งสะสมถึงวันนี้ก่อน แล้วค่อยมาแก้ตอนสิ้นเดือน</small></p>`);return 1},
+ async totok(v,b){const j=Math.floor(+$('tj').value)||0,s=Math.floor(+$('tx').value)||0;if(j<0||s<0||!(j||s))return void($('err').textContent='ใส่ยอดส่งอย่างน้อยหนึ่งขนส่ง');b.disabled=true;try{await add({k:'tot',m:v,j,s});build();$('dlg').close();toast('บันทึกยอดส่งแล้ว')}catch(e){$('err').textContent=e.message;b.disabled=false}},
  addret:()=>{pop('เพิ่มเลขรับคืน',`<label for="rd">วันที่รับคืน</label><input id="rd" type="date" value="${today()}" max="${today()}"><label for="rt">วางเลขพัสดุที่รับคืน</label><textarea id="rt" rows="6" placeholder="หนึ่งเลขต่อบรรทัด วางจาก Excel ได้"></textarea><br><br><button class="pri" data-a="retok">บันทึก</button><p><small>หรือโหลดชีตตีกลับเป็นไฟล์ Excel แล้วโยนเข้ามาทั้งไฟล์ก็ได้</small></p>`);return 1},
  async retok(_,b){const ids=[...new Set($('rt').value.toUpperCase().split(/[\s,;]+/).filter(okId))],d=$('rd').value;if(!ids.length||!d)return void($('err').textContent='ใส่เลขพัสดุและวันที่ก่อนบันทึก');b.disabled=true;try{await addRows({k:'ret',file:'เลขรับคืน '+D(d),dict:[[d]]},ids.map(i=>i+',0'));build();$('dlg').close();toast(`เพิ่มเลขรับคืน ${N(ids.length)} เลขแล้ว`)}catch(e){$('err').textContent=e.message;b.disabled=false}},
  stock:()=>{const d=st.day,r=all.filter(x=>live(x)&&x.scan&&(!d||(d.length===7?x.d.startsWith(d):x.d===d))&&(!st.ship||x.c===st.ship));dl('ลงสต๊อก-ส่งจริง-'+(d||'ทุกวัน'),[['เลขพัสดุ'],...r.map(x=>[x.id])]);return 1},
