@@ -6,6 +6,7 @@
 //  cod: ใบโอนเงิน COD {no,acc,d:วันโอน,bank,total,offset,paid,list:"เลข,ยอด,วันส่งถึง;..."}
 //  codok: ผลเช็กเงินเข้า {no,got:ยอดเข้าจริง|null,mis:"เลขที่ไม่ได้รับ"}   codx: ยอด COD ที่ตั้งไว้ จากไฟล์ VIP {list:"เลข,ยอด;..."}
 //  codn: ชื่อผู้รับตามใบโอน {no,list:"เลข,ชื่อ;..."}
+//  fol: เลขที่ผู้ใช้โยนเข้าหน้าไม่เคลื่อนไหวเอง {file,grp,n,list:"เลข;..."} ไฟล์เทียบยอดส่งไม่ขึ้นหน้านั้นเอง (ส่งก่อน FOL0 ขึ้นเหมือนเดิม)
 //  ret: dict=[[วันที่รับคืน]] rows="เลข,dict;..."     claim: {id,st,d,note}
 {
 const $=i=>document.getElementById(i),E=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]),N=x=>Number(x).toLocaleString('en-US')
@@ -20,8 +21,9 @@ const st={m:today().slice(0,7),span:'month',day:'',f:'0',ship:'',q:'',pg:0,sd:''
 let db=null,docs=[],all=[],byId=new Map(),stat={},ready=false,sel=new Set(),shown=[],sshown=[],rshown=[],asks=[]
 
 // ---------- รวมข้อมูล ----------
+const FOL0='2026-12-25'
 function build(){
- const ev=new Map(),prod=new Map(),ret=new Map(),chk=new Map(),claim=new Map(),got={},tot={},slip=new Map(),okd=new Map(),exp=new Map(),paid=new Map(),cname=new Map()
+ const ev=new Map(),prod=new Map(),ret=new Map(),chk=new Map(),claim=new Map(),got={},tot={},slip=new Map(),okd=new Map(),exp=new Map(),paid=new Map(),cname=new Map(),fol=new Set()
  const put=(id,e)=>{const a=ev.get(id);a?a.push(e):ev.set(id,[e])}
  const see=(id,c)=>{const o=chk.get(id);if(!o||c.on>=o.on)chk.set(id,c)}
  for(const b of docs.filter(b=>!b.off).sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:a._id<b._id?-1:1)){
@@ -30,6 +32,7 @@ function build(){
   if(b.k==='cod'){slip.set(b.no,b);continue}
   if(b.k==='codok'){okd.set(b.no,b);continue}
   if(b.k==='codn'){cname.set(b.no,new Map(b.list.split(';').map(r=>{const i=r.indexOf(',');return [r.slice(0,i),r.slice(i+1)]})));continue}
+  if(b.k==='fol'){for(const i of b.list.split(';'))fol.add(i);continue}
   if(b.k==='codx'){for(const r of b.list.split(';')){const [i,v]=r.split(',');exp.set(i,+v)}continue}
   for(const r of (b.rows||'').split(';')){if(!r)continue
    const [id,i,t,ni]=r.split(','),x=b.dict[i]
@@ -49,9 +52,9 @@ function build(){
   while(last&&closed(last.s)){const n=rd.find(e=>e.d>last.d);if(!n)break;j=n;last=ac.filter(e=>e.d>=n.d).at(-1)}
   const p=(prod.get(id)||'').split('|'),f=h.findLast(e=>e.status)
   const x={id,h,d:j?.d,rep:new Set(rd.map(e=>e.d)).size>1,scan:sc?.d,c:sc?.c||j?.c||h.find(e=>e.c)?.c||'ไม่ระบุ',s:sc?6:last?.s??0,note:last?.note||'',status:f?.status||'',name:p[0]||'',sku:p[1]||'',ret:ret.get(id),chk:chk.get(id),claim:claim.get(id)}
-  x.cls=x.scan?cls(x):'';return x}).sort((a,b)=>(a.d||'9').localeCompare(b.d||'9')||a.id.localeCompare(b.id))
+  x.fol=!!x.scan&&(x.scan<FOL0||fol.has(id));x.cls=x.scan?cls(x):'';return x}).sort((a,b)=>(a.d||'9').localeCompare(b.d||'9')||a.id.localeCompare(b.id))
  for(const b of slip.values())for(const r of b.list.split(';')){const [i,v,d]=r.split(',');paid.set(i,{no:b.no,v:+v,on:d,d:b.d,acc:b.acc})}
- byId=new Map(all.map(x=>[x.id,x]));stat={slip,okd,exp,paid,got,tot,first:all.find(x=>x.d)?.d||'9',ret,last:[...ret.values()].sort().at(-1),cname}
+ byId=new Map(all.map(x=>[x.id,x]));stat={slip,okd,exp,paid,got,tot,first:all.find(x=>x.d)?.d||'9',ret,last:[...ret.values()].sort().at(-1),cname,fol}
 }
 const still=x=>x.chk?.last?gap(x.chk.last.slice(0,10),today()):null
 function cls(x){
@@ -120,14 +123,14 @@ function list(){
  ${shown.some(pend)?`<div class="grp" style="margin-top:14px"><label class="grp"><input class="tick" type="checkbox" id="tickall" ${sel.size&&sel.size===shown.filter(pend).length?'checked':''}> เลือกทั้งหมด ${N(shown.filter(pend).length)} เลข</label><button class="pri" data-a="many" ${sel.size?'':'disabled'}>เปลี่ยนสถานะ ${N(sel.size)} เลข</button></div>`:''}
  <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>เลือก</th><th>เลขพัสดุ</th><th>สินค้า</th><th>พร้อมส่ง</th><th>สถานะ</th><th>ขนส่งรับ</th></tr></thead><tbody>${shown.slice(st.pg*20,st.pg*20+20).map(x=>`<tr data-a="open" data-v="${E(x.id)}"><td>${pend(x)?`<input type="checkbox" aria-label="เลือก ${E(x.id)}" data-tick="${E(x.id)}" ${sel.has(x.id)?'checked':''}>`:''}</td><td><b>${E(x.id)}</b><small>${E(x.c)}</small></td><td class="t">${E(x.name||'—')}<small>${E(x.sku)}</small></td><td>${x.d?D(x.d):'ไม่อยู่ในไฟล์รวมส่ง'}</td><td><span class="bd ${TC[x.s]}">${E(LB[x.s])}</span><small>${E(x.note||(x.scan?'':x.status))}</small></td><td>${x.scan?D(x.scan):'—'}</td></tr>`).join('')||'<tr><td colspan="6"><p class="empty">ไม่มีเลขในกลุ่มนี้</p></td></tr>'}</tbody></table></div>${pager(shown.length,st.pg,'pg')}</section>`
 }
-const sent=()=>all.filter(x=>x.scan),SF={open:x=>['lost','recheck','wait'].includes(x.cls),done:x=>x.cls==='done',ret:x=>['back','backx','coming'].includes(x.cls),wait:x=>x.cls==='wait',lost:x=>['lost','recheck'].includes(x.cls),none:x=>x.cls==='none',all:()=>true,backx:x=>x.cls==='backx',claim:x=>x.claim}
+const sent=()=>all.filter(x=>x.fol),SF={open:x=>['lost','recheck','wait'].includes(x.cls),done:x=>x.cls==='done',ret:x=>['back','backx','coming'].includes(x.cls),wait:x=>x.cls==='wait',lost:x=>['lost','recheck'].includes(x.cls),none:x=>x.cls==='none',all:()=>true,backx:x=>x.cls==='backx',claim:x=>x.claim}
 const stt=x=>x.chk?x.chk.txt:'ยังไม่มีผลเช็ก'
 function stuck(){
  const s=sent(),ds=[...new Set(s.map(x=>x.scan))].sort().reverse(),chd=ds.filter(d=>s.some(x=>x.scan===d&&x.chk))
  const base=s.filter(x=>(!st.sd||x.scan===st.sd)&&(!st.sc||x.c===st.sc)),n=k=>base.filter(SF[k]).length,q=st.sq.trim().toUpperCase()
  sshown=base.filter(x=>q?(x.id+' '+x.name+' '+x.sku).toUpperCase().includes(q):SF[st.sf](x)).sort((a,b)=>(still(b)??-1)-(still(a)??-1));if(st.spg*20>=sshown.length)st.spg=0
  const cards=[['all','ส่งทั้งหมด','cp','ตามวันที่ขนส่งรับ'],['done','เซ็นรับแล้ว','cg','จบงาน'],['ret','ตีกลับ','cp','คืนแล้วหรือกำลังคืน'],['wait','รอดูต่อ','ca','นิ่งไม่ถึง 10 วัน'],['lost','สูญหาย / ครบ 10 วัน','cr','ส่งเคลมหรือเช็กซ้ำ'],['none','ยังไม่เช็ก','','ไม่นับเป็นสูญหาย']]
- return `<div class="row"><div><h1>พัสดุไม่เคลื่อนไหว</h1><small>นิ่ง 10 วันขึ้นไปและยังไม่เซ็นรับ = สูญหาย ส่งเคลม โดยเทียบกับตีกลับก่อนเสมอ</small></div><div class="grp"><button class="pri" data-a="chk">เช็กเลย</button><button data-a="copychk">คัดลอกเลขที่ต้องเช็ก</button><button data-a="csvs">โหลดรายการนี้</button></div></div>
+ return `<div class="row"><div><h1>พัสดุไม่เคลื่อนไหว</h1><small>นิ่ง 10 วันขึ้นไปและยังไม่เซ็นรับ = สูญหาย ส่งเคลม โดยเทียบกับตีกลับก่อนเสมอ<br>ขึ้นเฉพาะไฟล์ที่โยนในหน้านี้ ไฟล์เทียบยอดส่งไม่มาขึ้นเอง</small></div><div class="grp"><button class="pri" data-a="upf">โยนไฟล์เข้าหน้านี้</button><button class="pri" data-a="chk">เช็กเลย</button><button data-a="copychk">คัดลอกเลขที่ต้องเช็ก</button><button data-a="csvs">โหลดรายการนี้</button></div></div>
  <div class="grp"><select id="sd" aria-label="วันที่ส่ง">${opt('','ส่งทุกวัน',st.sd)}${ds.map(d=>opt(d,'ส่ง '+D(d)+(chd.includes(d)?' · เช็กแล้ว':''),st.sd)).join('')}</select><select id="sc" aria-label="ขนส่ง">${[['','ทุกขนส่ง'],['J&T','J&T'],['SPX','SPX']].map(x=>opt(...x,st.sc)).join('')}</select><input id="sq" type="search" placeholder="ค้นหาเลขหรือสินค้า" value="${E(st.sq)}" style="flex:1 1 180px"></div>
  <div class="cards">${cards.map(([k,l,c,t])=>card(l,n(k),t,c,'sf:'+k,!q&&st.sf===k)).join('')}</div>
  <section><div class="tabs"><button class="${st.sf==='open'?'on':''}" data-a="sf:open">ต้องตาม ${N(n('open'))}</button><button class="${st.sf==='backx'?'on':''}" data-a="sf:backx">คืนแล้วแต่ยังไม่ลงชีต ${N(n('backx'))}</button><button class="${st.sf==='claim'?'on':''}" data-a="sf:claim">ส่งเคลมไว้ ${N(n('claim'))}</button></div>
@@ -219,7 +222,9 @@ function openOne(id){const x=byId.get(id);if(!x)return
  ${stat.paid.has(id)||stat.exp.get(id)?`<label>เงิน COD</label><p>${stat.exp.get(id)?'ตั้งไว้ '+B2(stat.exp.get(id))+' บาท · ':''}${stat.paid.has(id)?`ขนส่งโอนมา ${B2(stat.paid.get(id).v)} บาท เมื่อ ${D(stat.paid.get(id).d)}`:'ยังไม่อยู่ในใบโอนที่โยนเข้ามา'}</p>`:''}
  <label>ประวัติ</label>${x.h.slice().reverse().map(e=>`<div class="li" style="display:block"><small>${D(e.d)}</small><b>${e.s===-1?'อยู่ในไฟล์พร้อมส่ง':e.s===-2?'ข้อมูลสถานะจากไฟล์':E(LB[e.s])}</b><small>${E(e.note)}</small></div>`).join('')}`)}
 const drop='<div id="drop" data-a="pickf" role="button" tabindex="0"><svg viewBox="0 0 24 24"><path d="M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg><br><b>ลากไฟล์มาวาง หรือกดเลือกไฟล์</b><br><small>โยนทีละไฟล์หรือหลายไฟล์พร้อมกันก็ได้ ยอดขึ้นเองทันที</small></div>'
-const upload=()=>pop('นำเข้าไฟล์',`<br>${drop}<div id="res"></div><p style="margin-top:14px"><small>รู้จักเอง: ไฟล์รวมส่ง (ชื่อขึ้นต้นด้วยวันที่ เช่น 24.12.69) · J&T VIP · SPX · ไฟล์ผลเช็กสถานะ · ไฟล์ตีกลับ · ใบโอนเงิน COD ของ J&T<br>เก็บเฉพาะเลขพัสดุ สินค้า วันที่ ยอด COD และสถานะ ส่วนใบโอน COD เก็บชื่อลูกค้าด้วย ไม่เก็บเบอร์และที่อยู่</small></p>`)
+let upF=false
+const upF1=()=>{upF=true;pop('โยนไฟล์เข้าหน้าไม่เคลื่อนไหว',`<br>${drop}<div id="res"></div><p style="margin-top:14px"><small>ใช้ไฟล์ J&T VIP หรือ SPX ของวันที่อยากติดตาม ไฟล์เดิมที่เคยโยนเทียบยอดส่งแล้วก็โยนซ้ำตรงนี้ได้ ยอดไม่เบิ้ล</small></p>`)}
+const upload=()=>{upF=false;pop('นำเข้าไฟล์',`<br>${drop}<div id="res"></div><p style="margin-top:14px"><small>รู้จักเอง: ไฟล์รวมส่ง (ชื่อขึ้นต้นด้วยวันที่ เช่น 24.12.69) · J&T VIP · SPX · ไฟล์ผลเช็กสถานะ · ไฟล์ตีกลับ · ใบโอนเงิน COD ของ J&T<br>เก็บเฉพาะเลขพัสดุ สินค้า วันที่ ยอด COD และสถานะ ส่วนใบโอน COD เก็บชื่อลูกค้าด้วย ไม่เก็บเบอร์และที่อยู่<br>ไฟล์ที่โยนตรงนี้ใช้เทียบยอดส่ง ไม่ไปขึ้นหน้าไม่เคลื่อนไหว ถ้าจะติดตาม ให้กดโยนไฟล์ในหน้านั้น</small></p>`)}
 function hist(){const g={};for(const b of docs)if(b.file||b.k==='act')(g[b.grp||b._id]??=[]).push(b)
  pop('ประวัตินำเข้า','<button data-a="backup" style="margin:12px 0">สำรองข้อมูลทั้งหมด</button>'+(Object.entries(g).sort((a,b)=>a[1][0].at<b[1][0].at?1:-1).slice(0,40).map(([k,v])=>{const b=v[0],n=v.reduce((s,x)=>s+(x.n||0),0);return `<div class="li"><div><b>${E(b.file||'เปลี่ยนสถานะเป็น '+LB[b.dict[0][1]])}</b><small>${N(n)} เลข · ${new Date(b.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})}${b.off?' · ยกเลิกแล้ว':''}</small></div>${b.old?'':`<button data-a="off" data-v="${E(k)}">${b.off?'นำกลับมา':'ยกเลิก'}</button>`}</div>`}).join('')||'<p class="empty">ยังไม่มีประวัติ</p>'))}
 
@@ -289,7 +294,7 @@ async function parse(file){
   const acc=(file.name.match(/VIP\d+/)||[''])[0],gi=h.findIndex(x=>/ชื่อสินค้า/.test(x)),gc=h.findIndex(x=>/^ยอดเงิน ?COD/i.test(x)),cx=[],names=[],nx=new Map(),ds=new Set()
   for(const r of rows.slice(1)){const id=cl(r[1]),t=ts(r[2]);if(!okId(id)||!/^\d{4}-/.test(t))continue
    if(gc>=0){const v=+String(r[gc]??'').replace(/,/g,'')||0;if(v&&stat.exp?.get(id)!==v)cx.push(id+','+v)}
-   const d=t.slice(0,10),e=byId.get(id),raw=gi<0?'':String(r[gi]??'').trim(),[nm,...sk]=raw.split(/\s*sku:/),pn=nm.trim()+'|'+sk.join('; ').replace(/;\s*$/,'').trim()
+   const d=t.slice(0,10),e=byId.get(id);(out.ids??=[]).push(id);const raw=gi<0?'':String(r[gi]??'').trim(),[nm,...sk]=raw.split(/\s*sku:/),pn=nm.trim()+'|'+sk.join('; ').replace(/;\s*$/,'').trim()
    if(e?.scan&&e.h.some(y=>y.s===6&&y.d===d)&&(e.name||!raw)){out.dup=(out.dup||0)+1;ds.add(d);continue}
    if(raw&&!nx.has(pn)){nx.set(pn,names.length+1);names.push(pn)}
    ds.add(d);out.push([id,T.i([d,6,'J&T','AWB ~ '+acc,'']),t.slice(11),raw?nx.get(pn):''].join(','))}
@@ -298,7 +303,7 @@ async function parse(file){
   if(rows[1]?.[0]!=='Tracking No.'||rows[1]?.[10]!=='Actual Pickup/Drop Off Time')throw Error('หัวตาราง SPX ไม่ตรงแบบที่รู้จัก')
   const ds=new Set();let no=0
   for(const r of rows.slice(3)){const id=cl(r[0]);if(!okId(id))continue;const t=ts(r[10]),hit=t&&t!=='-',d=(hit?t:ts(r[4])).slice(0,10);if(!/^20\d\d-/.test(d))continue
-   const note=(hit?'SPX รับจริง ~ · ':'SPX ยังไม่มีเวลารับ · ')+String(r[5]??''),e=byId.get(id);if(hit)ds.add(d);else no++
+   const note=(hit?'SPX รับจริง ~ · ':'SPX ยังไม่มีเวลารับ · ')+String(r[5]??''),e=byId.get(id);if(hit){ds.add(d);(out.ids??=[]).push(id)}else no++
    if(e?.h.some(y=>y.s===(hit?6:-2)&&y.d===d&&y.note.split(' · ')[1]===String(r[5]??''))){out.dup=(out.dup||0)+1;continue}
    out.push([id,T.i([d,hit?6:-2,'SPX',note,hit?'':'SPX · '+String(r[5]??'')]),hit?t.slice(11):''].join(','))}
   return {k:'scan',dict:T.D,out,label:'SPX รับจริง '+[...ds].map(D).join(', ')+(no?' · ไม่มีเวลารับ '+N(no):''),days:ds}}
@@ -321,14 +326,14 @@ async function parse(file){
  return {ask:true,rows,h,file}
 }
 let busy=Promise.resolve()
-function take(fs){fs=[...fs];if(!fs.length)return;if(!$('res'))upload();busy=busy.then(async()=>{for(const f of fs){
+function take(fs){fs=[...fs];if(!fs.length)return;const op=$('dlg').open&&$('res'),fo=op?upF:VW()==='stuck';if(!op)fo?upF1():upload();busy=busy.then(async()=>{for(const f of fs){
  const el=document.createElement('div');el.className='li';el.innerHTML='<div><b></b><small>กำลังอ่าน…</small></div><span class="bd">รอ</span>';el.querySelector('b').textContent=f.name;$('res')?.append(el)
  const say=(t,c,l)=>{el.querySelector('small').textContent=t;const s=el.querySelector('span');s.className='bd '+c;s.textContent=l}
  try{if(!ready)throw Error('ข้อมูลยังโหลดไม่เสร็จ รอสักครู่แล้วโยนใหม่')
   if(/\.json$/i.test(f.name)){await restore(f,say);continue}
- const p=await parse(f)
+ const p=await parse(f);p.fo=fo
   if(p.ask){ask(p,el,say);continue}
-  if(await store(p,f.name,say)&&!$('dlg').querySelector('[data-a=chk]'))$('res')?.insertAdjacentHTML('beforebegin','<p style="margin-top:12px"><button class="pri" data-a="chk">เช็กเลย ว่าถึงไหนแล้ว</button></p>')}catch(e){say(/[ก-๙]/.test(e.message||'')?e.message:'อ่านไฟล์นี้ไม่ได้ ไฟล์อาจเสียหรือไม่ใช่ Excel','r','ไม่สำเร็จ')}
+  if(await keep(p,f.name,say)&&fo&&!$('dlg').querySelector('[data-a=chk]'))$('res')?.insertAdjacentHTML('beforebegin','<p style="margin-top:12px"><button class="pri" data-a="chk">เช็กเลย ว่าถึงไหนแล้ว</button></p>')}catch(e){say(/[ก-๙]/.test(e.message||'')?e.message:'อ่านไฟล์นี้ไม่ได้ ไฟล์อาจเสียหรือไม่ใช่ Excel','r','ไม่สำเร็จ')}
 }})}
 async function restore(f,say){ // RESTORE: ไฟล์สำรอง [{_id,...}]
  const L=JSON.parse(await f.text());if(!Array.isArray(L)||!L.every(b=>b&&b._id&&b.k&&b.at))throw Error('ไม่ใช่ไฟล์สำรองของ ParcelCheck')
@@ -336,6 +341,15 @@ async function restore(f,say){ // RESTORE: ไฟล์สำรอง [{_id,...
  for(const {_id,...v} of todo){say(`กำลังกู้ข้อมูล ${++i} จาก ${todo.length} ชุด…`,'a','รอ');for(let t=0;;t++)try{await db.doc('log/'+_id).set(v);break}catch(e){if(t>2)throw Error(`กู้ได้ ${i-1} จาก ${todo.length} ชุด โยนไฟล์เดิมซ้ำเพื่อทำต่อ`);await new Promise(r=>setTimeout(r,1500))}
   if(!docs.some(d=>d._id===_id))docs.push({...v,_id})}
  build();draw();say(`กู้ข้อมูลแล้ว ${N(todo.length)} ชุด${L.length-todo.length?' · มีอยู่แล้ว '+N(L.length-todo.length):''}`,'g','สำเร็จ')}
+// ไฟล์ที่โยนในหน้าไม่เคลื่อนไหว: เก็บเหมือนปกติ แล้วจดเลขเข้ารายการติดตามด้วย
+async function keep(p,name,say){
+ if(!p.fo||!['scan','ready'].includes(p.k))return store(p,name,say)
+ if(p.k==='ready')throw Error('ไฟล์นี้เป็นไฟล์พร้อมส่งของพนักงาน ให้โยนที่ปุ่มนำเข้าไฟล์ด้านบน')
+ let m=['','g','สำเร็จ'];const r=p.out.length||p.out.dup?await store(p,name,(...x)=>{m=x}):0,ids=[...new Set(p.out.ids||[])],nw=ids.filter(i=>!stat.fol.has(i)&&!byId.get(i)?.fol),grp=newId()
+ if(!ids.length)throw Error('ไม่พบเลขที่ขนส่งรับแล้วในไฟล์นี้')
+ for(let i=0;i<nw.length;i+=3000){const l=nw.slice(i,i+3000);await add({k:'fol',file:'ไม่เคลื่อนไหว · '+name,grp,n:l.length,list:l.join(';')})}
+ build();st.sd=[...p.days].sort().at(-1)||'';st.sf='all';st.sq='';st.spg=0;draw()
+ say(m[0]+(nw.length?` · ขึ้นหน้าไม่เคลื่อนไหวแล้ว ${N(nw.length)} เลข`:' · อยู่หน้าไม่เคลื่อนไหวครบแล้ว'),'g',nw.length?'สำเร็จ':'มีแล้ว');return r||/^J&T/.test(p.label)}
 async function store(p,name,say){
  if(p.cod){const b=p.cod,nn=p.nm.length&&!stat.cname.has(b.no);if(nn){await add({k:'codn',no:b.no,list:p.nm.join(';')});build()}if(stat.slip.has(b.no))return say(`ใบโอน COD ${A4(b.acc)} โอน ${D(b.d)} · มีอยู่แล้ว ไม่ได้เพิ่มซ้ำ${nn?` · เพิ่มชื่อลูกค้า ${N(p.nm.length)} เลข`:''}`,'g','มีแล้ว')
   await add({k:'cod',file:name,...b});build();st.cm=b.d.slice(0,7);draw();const bad=Math.abs(p.sum-b.total)>.005
@@ -348,11 +362,11 @@ async function store(p,name,say){
  say(`${p.label} · เพิ่ม ${N(n)} เลข${dup?' · ซ้ำ '+N(dup):''}${cxs}${miss.length?' · รอไฟล์รวมส่งวันที่ '+miss.map(D).join(', '):''}`,'g','สำเร็จ');return p.k==='scan'&&/^J&T/.test(p.label)
 }
 function ask(p,el,say){const i=asks.push([p,say])-1,g=p.h.findIndex(x=>/เลข|tracking|awb/i.test(x));say('ไม่รู้จักรูปแบบไฟล์นี้ เลือกประเภทก่อน','a','รอเลือก')
- el.insertAdjacentHTML('beforeend',`<div style="grid-column:1/-1"><select id="ak${i}" aria-label="ประเภทไฟล์">${[['ready','พร้อมส่ง'],['J&T','J&T รับแล้ว'],['SPX','SPX รับแล้ว'],['ret','เลขรับคืน']].map(x=>opt(...x)).join('')}</select><br><br><input id="ad${i}" type="date" value="${today()}" aria-label="วันที่"><br><br><select id="ac${i}" aria-label="คอลัมน์เลขพัสดุ">${p.h.map((x,j)=>opt(String(j),x||'คอลัมน์ '+(j+1),String(Math.max(g,0)))).join('')}</select><br><br><button class="pri" data-a="askok" data-v="${i}">บันทึกไฟล์นี้</button></div>`)}
+ el.insertAdjacentHTML('beforeend',`<div style="grid-column:1/-1"><select id="ak${i}" aria-label="ประเภทไฟล์">${[...(p.fo?[]:[['ready','พร้อมส่ง']]),['J&T','J&T รับแล้ว'],['SPX','SPX รับแล้ว'],['ret','เลขรับคืน']].map(x=>opt(...x)).join('')}</select><br><br><input id="ad${i}" type="date" value="${today()}" aria-label="วันที่"><br><br><select id="ac${i}" aria-label="คอลัมน์เลขพัสดุ">${p.h.map((x,j)=>opt(String(j),x||'คอลัมน์ '+(j+1),String(Math.max(g,0)))).join('')}</select><br><br><button class="pri" data-a="askok" data-v="${i}">บันทึกไฟล์นี้</button></div>`)}
 async function askOk(i,btn){const [p,say]=asks[i],k=$('ak'+i).value,d=$('ad'+i).value,c=+$('ac'+i).value,T=table(),out=[],s=k==='ready'?-1:6;if(!d)return;btn.disabled=true
- for(const r of p.rows){const id=cl(r[c]);if(!okId(id)||!/\d{4}/.test(id))continue;if(k==='ret'){out.push(id+','+T.i([d]));continue}
+ for(const r of p.rows){const id=cl(r[c]);if(!okId(id)||!/\d{4}/.test(id))continue;if(k==='ret'){out.push(id+','+T.i([d]));continue}(out.ids??=[]).push(id)
   if(byId.get(id)?.h.some(y=>y.s===s&&y.d===d)){out.dup=(out.dup||0)+1;continue}out.push(id+','+T.i([d,s,k==='ready'?(id.startsWith('TH')?'SPX':'J&T'):k,p.file.name.replaceAll('~','-'),'']))}
- try{await store({k:k==='ret'?'ret':k==='ready'?'ready':'scan',dict:T.D,out,label:D(d),days:new Set([d])},p.file.name,say);btn.parentNode.remove()}catch(e){say(e.message,'r','ไม่สำเร็จ');btn.disabled=false}}
+ try{await keep({fo:p.fo,k:k==='ret'?'ret':k==='ready'?'ready':'scan',dict:T.D,out,label:D(d),days:new Set([d])},p.file.name,say);btn.parentNode.remove()}catch(e){say(e.message,'r','ไม่สำเร็จ');btn.disabled=false}}
 
 // ---------- ปุ่มเช็กเลย (J&T) ----------
 // jtBot ถูกแปลงเป็นบุ๊กมาร์ก แล้วทำงานในหน้า J&T VIP ที่ผู้ใช้ล็อกอินเอง: กดค้นหาในหน้านั้นแทนคน ทีละวัน
@@ -397,7 +411,7 @@ function jtBot(HOME,opt){
  }catch(e){opt.fail&&opt.fail(e);say('หยุดกลางทาง: '+e.message+'\nส่วนที่เช็กแล้วบันทึกไว้แล้ว กดบุ๊กมาร์กอีกครั้งเพื่อทำต่อ')}finally{window.PCRUN=0}})()
 }
 const OPEN=['none','wait','recheck','lost','coming'],acc=x=>(x.h.find(e=>e.s===6&&/VIP\d+/.test(e.note))?.note.match(/VIP\d+/)||[''])[0]
-function chkDays(){const o={};for(const x of all)if(x.scan&&x.c==='J&T'&&x.scan<today()&&OPEN.includes(x.cls)){const g=o[x.scan]??={n:0};g.n++;const a=acc(x);g[a]=(g[a]||0)+1}return o}
+function chkDays(){const o={};for(const x of all)if(x.fol&&x.c==='J&T'&&x.scan<today()&&OPEN.includes(x.cls)){const g=o[x.scan]??={n:0};g.n++;const a=acc(x);g[a]=(g[a]||0)+1}return o}
 let chkSel=null
 function chkPop(){const o=chkDays(),ds=Object.keys(o).sort();if(!chkSel)chkSel=new Set(ds.filter(d=>gap(d,today())>=5))
  pop('เช็กเลย · J&T',`<p style="margin:10px 0"><b>1. เลือกวันที่ส่งที่จะเช็ก</b><br><small>ติ๊กให้แล้วเฉพาะวันที่ส่งไปเกิน 5 วัน</small></p>${ds.map(d=>`<label class="li" style="margin:0;font-weight:400"><div><b>${D(d)}</b><small>เหลือต้องเช็ก ${N(o[d].n)} เลข${ACC.map(a=>o[d][a]?` · ${a.slice(-4)} ${N(o[d][a])}`:'').join('')}</small></div><input class="tick" type="checkbox" data-cd="${d}" ${chkSel.has(d)?'checked':''}></label>`).join('')||'<p class="empty">ไม่มีเลข J&T ที่ต้องเช็ก</p>'}
@@ -419,7 +433,7 @@ async function dl(name,rows){const d=await claude.use('downloads');if(!d)return 
 const S3=['ขนส่ง','พร้อมส่ง','สถานะ','หมายเหตุ','ขนส่งรับ','สินค้า','SKU']
 const A={
  chk:()=>{chkSel=null;chkPop();return 1},bm:()=>{toast('ปุ่มนี้ต้องลากไปวางบนแถบบุ๊กมาร์ก แล้วไปกดในหน้า J&T');return 1},chkgo:()=>{if(!chkSel.size)return void($('err').textContent='เลือกวันที่ก่อน');window.open(JT+'/#/login','pcjt');$('chkst').textContent='เปิด J&T แล้ว รอผลเช็กอยู่…';return 1},
- close:()=>$('dlg').close(),upload,hist,pickf:()=>$('files').click(),open:openOne,
+ close:()=>$('dlg').close(),upload,upf:upF1,hist,pickf:()=>$('files').click(),open:openOne,
  mon:v=>{st.m=v;st.dp=0},od:()=>{st.od=!st.od;st.dp=0},dp:v=>{st.dp+=+v},
  seek:()=>{Object.assign(st,{day:'',f:'all',ship:'',q:'',pg:0});location.hash='list';setTimeout(()=>$('q')?.focus(),80)},extra:()=>{Object.assign(st,{day:'',f:'extra',ship:'',q:'',pg:0});location.hash='list'},
  daypend:v=>{Object.assign(st,{day:v,f:'pend',ship:'',q:'',pg:0});location.hash='list'},span:v=>{st.span=v},sort:v=>{st.sort=v},
@@ -444,7 +458,7 @@ const A={
  copychk:async()=>{const r=sent().filter(x=>(!st.sd||x.scan===st.sd)&&(!st.sc||x.c===st.sc)&&['lost','recheck','wait','none','coming'].includes(x.cls));try{await navigator.clipboard.writeText(r.map(x=>x.id).join('\n'));toast(`คัดลอก ${N(r.length)} เลขแล้ว`)}catch{toast('คัดลอกไม่ได้ ใช้ปุ่มโหลดรายการแทน')}return 1},
  askok:(v,b)=>{askOk(+v,b);return 1}
 }
-const still1=new Set(['chk','bm','chkgo','open','upload','hist','pickf','close'])
+const still1=new Set(['chk','bm','chkgo','open','upload','upf','hist','pickf','close'])
 document.addEventListener('click',async e=>{if(e.target.closest('[data-tick]'))return;const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(b.classList.contains('bm'))e.preventDefault();const [a,v]=b.dataset.a.split(':');if(await A[a](v??b.dataset.v,b)!==1&&!still1.has(a))draw()})
 document.addEventListener('keydown',e=>{if(e.target.id==='drop'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('files').click()}})
 async function codTick(t){const no=t.dataset.ct||t.dataset.cg,b=stat.slip.get(no),v=t.dataset.ct?(t.checked?b.paid:null):t.value===''?NaN:+t.value;if(v!==null&&!(v>=0)){toast('ใส่ยอดเป็นตัวเลขก่อน');return draw()}
