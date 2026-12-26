@@ -224,7 +224,7 @@ function openOne(id){const x=byId.get(id);if(!x)return
 const drop='<div id="drop" data-a="pickf" role="button" tabindex="0"><svg viewBox="0 0 24 24"><path d="M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg><br><b>ลากไฟล์มาวาง หรือกดเลือกไฟล์</b><br><small>โยนทีละไฟล์หรือหลายไฟล์พร้อมกันก็ได้ ยอดขึ้นเองทันที</small></div>'
 let upF=false
 const upF1=()=>{upF=true;pop('โยนไฟล์เข้าหน้าไม่เคลื่อนไหว',`<br>${drop}<div id="res"></div><p style="margin-top:14px"><small>ใช้ไฟล์ J&T VIP หรือ SPX ของวันที่อยากติดตาม ไฟล์เดิมที่เคยโยนเทียบยอดส่งแล้วก็โยนซ้ำตรงนี้ได้ ยอดไม่เบิ้ล</small></p>`)}
-const upload=()=>{upF=false;pop('นำเข้าไฟล์',`<br>${drop}<div id="res"></div><p style="margin-top:14px"><small>รู้จักเอง: ไฟล์รวมส่ง (ชื่อขึ้นต้นด้วยวันที่ เช่น 24.12.69) · J&T VIP · SPX · ไฟล์ผลเช็กสถานะ · ไฟล์ตีกลับ · ใบโอนเงิน COD ของ J&T<br>เก็บเฉพาะเลขพัสดุ สินค้า วันที่ ยอด COD และสถานะ ส่วนใบโอน COD เก็บชื่อลูกค้าด้วย ไม่เก็บเบอร์และที่อยู่<br>ไฟล์ที่โยนตรงนี้ใช้เทียบยอดส่ง ไม่ไปขึ้นหน้าไม่เคลื่อนไหว ถ้าจะติดตาม ให้กดโยนไฟล์ในหน้านั้น</small></p>`)}
+const upload=()=>{upF=false;pop('นำเข้าไฟล์',`<br>${drop}<div id="res"></div><p style="margin-top:14px"><small>รู้จักเอง: ไฟล์รวมส่ง (ชื่อขึ้นต้นด้วยวันที่ เช่น 24.12.69) · ไฟล์ของเข้า (เช่น ของเข้า24.12.69 ไม่ต้องเปลี่ยนชื่อ) · J&T VIP · SPX · ไฟล์ผลเช็กสถานะ · ไฟล์ตีกลับ · ใบโอนเงิน COD ของ J&T<br>เก็บเฉพาะเลขพัสดุ สินค้า วันที่ ยอด COD และสถานะ ส่วนใบโอน COD เก็บชื่อลูกค้าด้วย ไม่เก็บเบอร์และที่อยู่<br>ไฟล์ที่โยนตรงนี้ใช้เทียบยอดส่ง ไม่ไปขึ้นหน้าไม่เคลื่อนไหว ถ้าจะติดตาม ให้กดโยนไฟล์ในหน้านั้น</small></p>`)}
 function hist(){const g={};for(const b of docs)if(b.file||b.k==='act')(g[b.grp||b._id]??=[]).push(b)
  pop('ประวัตินำเข้า','<button data-a="backup" style="margin:12px 0">สำรองข้อมูลทั้งหมด</button>'+(Object.entries(g).sort((a,b)=>a[1][0].at<b[1][0].at?1:-1).slice(0,40).map(([k,v])=>{const b=v[0],n=v.reduce((s,x)=>s+(x.n||0),0);return `<div class="li"><div><b>${E(b.file||'เปลี่ยนสถานะเป็น '+LB[b.dict[0][1]])}</b><small>${N(n)} เลข · ${new Date(b.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})}${b.off?' · ยกเลิกแล้ว':''}</small></div>${b.old?'':`<button data-a="off" data-v="${E(k)}">${b.off?'นำกลับมา':'ยกเลิก'}</button>`}</div>`}).join('')||'<p class="empty">ยังไม่มีประวัติ</p>'))}
 
@@ -285,6 +285,7 @@ function parseCod(rows,file){
  s=Math.round(s*100)/100;const tt=nu(at('Total COD Amount'))||s,offset=nu(at('Freight Offset Amount'))||0,ap=at('Actual Amount Paid'),paid=ap?nu(ap):Math.round((tt-offset)*100)/100
  if(!out.length)throw Error('ไม่พบเลขพัสดุในใบโอน COD')
  return {cod:{no,acc:ac,d,bank:at('COD Bank name'),total:tt,offset,paid,n:out.length,list:out.join(';')},sum:s,nm}}
+const tabsOf=async file=>[...new DOMParser().parseFromString(fflate.strFromU8(fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>f.name==='xl/workbook.xml'})['xl/workbook.xml']),'text/xml').getElementsByTagName('sheet')].map(x=>x.getAttribute('name'))
 async function parse(file){
  const xl=/\.xlsx$/i.test(file.name),old=/\.xls$/i.test(file.name);let rows=old?readXls(new Uint8Array(await file.arrayBuffer()))[0].rows:xl?await readXlsxFile(file):Papa.parse(await file.text(),{skipEmptyLines:'greedy'}).data,T=table(),out=[],h=(rows[0]||[]).map(x=>String(x??'').trim())
  if(xl&&/^Report Download Time/.test(h[0]||'')&&rows.length===1){const z=fflate.unzipSync(new Uint8Array(await file.arrayBuffer())),p='xl/worksheets/sheet1.xml';z[p]=fflate.strToU8(fflate.strFromU8(z[p]).replace(/<dimension\b[^>]*>(?:<\/dimension>)?/,''));rows=await readXlsxFile(fflate.zipSync(z,{level:0}).buffer)}
@@ -308,18 +309,18 @@ async function parse(file){
    out.push([id,T.i([d,hit?6:-2,'SPX',note,hit?'':'SPX · '+String(r[5]??'')]),hit?t.slice(11):''].join(','))}
   return {k:'scan',dict:T.D,out,label:'SPX รับจริง '+[...ds].map(D).join(', ')+(no?' · ไม่มีเวลารับ '+N(no):''),days:ds}}
  if(rows[1]?.[2]==='JT'&&rows[1]?.[3]==='Spx'){
-  const d=dmy(file.name);if(!d)throw Error('ชื่อไฟล์รวมส่งต้องขึ้นต้นด้วยวันที่ เช่น 24.12.69.xlsx')
+  const inb=/^\s*ของเข้า/.test(file.name),d=dmy(file.name.replace(/^\s*ของเข้า\s*/,''));if(!d)throw Error('ชื่อไฟล์ต้องมีวันที่ เช่น 24.12.69.xlsx หรือ ของเข้า24.12.69.xlsx')
   let tot=0;const inn=new Set()
-  for(const sheet of ['JT1','JT2','อัพ','โอน','เทส']){let c;try{c=await readXlsxFile(file,{sheet})}catch{continue}
+  for(const sheet of await tabsOf(file)){if(sheet.trim()==='รวมส่ง')continue;const c=await readXlsxFile(file,{sheet}) // ไฟล์ของเข้าแยกแท็บตามชื่อสินค้า จึงอ่านทุกแท็บ
    for(const r of c){const id=cl(r[0]);if(!okId(id)||!/\d/.test(id))continue;tot++;if(inn.has(id))continue;inn.add(id)
     if(byId.get(id)?.h.some(y=>y.s===-1&&y.d===d)){out.dup=(out.dup||0)+1;continue}
-    out.push([id,T.i([d,-1,id.startsWith('TH')?'SPX':/^\d+$/.test(id)?'J&T':'ไม่ระบุ','รวมส่ง · '+sheet,''])].join(','))}}
-  const want=+rows[2]?.[4];return {k:'ready',dict:T.D,out,label:'พร้อมส่ง '+D(d)+(want&&want!==tot?` · ชีตบอก ${N(want)} แต่อ่านได้ ${N(tot)}`:''),days:new Set([d])}}
+    out.push([id,T.i([d,-1,id.startsWith('TH')?'SPX':/^\d+$/.test(id)?'J&T':'ไม่ระบุ',(inb?'ของเข้า · ':'รวมส่ง · ')+sheet.trim().replaceAll('~','-'),''])].join(','))}}
+  const want=+rows[2]?.[4];return {k:'ready',dict:T.D,out,label:(inb?'ของเข้า ':'พร้อมส่ง ')+D(d)+(want&&want!==tot?` · ชีตบอก ${N(want)} แต่อ่านได้ ${N(tot)}`:''),days:new Set([d])}}
  const col=re=>h.findIndex(x=>re.test(x)),ci=col(/เลข.*(พัสดุ|ขนส่ง|ติดตาม)|tracking|awb/i),cm=col(/เคลื่อนไหวล่าสุด/),cs=col(/^สถานะ/),cr=col(/วันที่รับคืน|วันที่ตีกลับ/)
  if(ci>=0&&cm>=0&&cs>=0){const cc=col(/วันที่เช็ก/);for(const r of rows.slice(1)){const id=cl(r[ci]);if(!okId(id)||!String(r[cs]??'').trim())continue;const tx=String(r[cs]).trim();out.push([id,T.i([cc>=0&&dmy(r[cc])||today(),kind(tx),tx]),ts(r[cm]).slice(0,16)].join(','))}return {k:'track',dict:T.D,out,label:'ผลเช็กสถานะ'}}
  if(ci>=0&&cr>=0){for(const r of rows.slice(1)){const id=cl(r[ci]),d=dmy(r[cr]);if(okId(id)&&d)out.push(id+','+T.i([d]))}return {k:'ret',dict:T.D,out,label:'เลขรับคืน'}}
  if(xl&&h.some(x=>/^วันที่ ?\d+$/.test(x))){ // ชีตตีกลับ: 1 แท็บต่อเดือน 1 คอลัมน์ต่อวัน
-  const wb=fflate.strFromU8(fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>f.name==='xl/workbook.xml'})['xl/workbook.xml']),sn=[...new DOMParser().parseFromString(wb,'text/xml').getElementsByTagName('sheet')].map(x=>x.getAttribute('name')),y=(file.name.match(/ปี ?(\d{2})/)||[])[1],Y=y?2500+ +y-543:+today().slice(0,4)
+  const sn=await tabsOf(file),y=(file.name.match(/ปี ?(\d{2})/)||[])[1],Y=y?2500+ +y-543:+today().slice(0,4)
   for(const name of sn){const mi=TM.findIndex(t=>name.includes(t));if(mi<0)continue;const c=await readXlsxFile(file,{sheet:name}),dd=(c[0]||[]).map(x=>+(String(x??'').match(/^วันที่ ?(\d+)$/)||[])[1])
    for(const r of c.slice(1))r.forEach((v,i)=>{const id=cl(v);if(!dd[i]||!/^(\d{12}|TH\w{10,16})$/.test(id))return;const d=`${Y}-${String(mi+1).padStart(2,'0')}-${String(dd[i]).padStart(2,'0')}`;if((stat.ret?.get(id)||'9')<=d){out.dup=(out.dup||0)+1;return}out.push(id+','+T.i([d]))})}
   return {k:'ret',dict:T.D,out,label:'ชีตตีกลับ'}}
