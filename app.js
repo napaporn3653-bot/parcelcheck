@@ -42,7 +42,7 @@ function build(){
     if(ni&&b.names[ni])prod.set(id,b.names[ni])
     if(e.s===6||e.s===-2){const g=got[e.d]??={};g[e.c==='SPX'?'SPX':(e.note.match(/VIP\d+/)||['J&T'])[0]]=1}
     if(e.s===-1)(got[e.d]??={}).ready=1
-    if(e.s===6&&e.c==='SPX'){const w=e.note.split(' · ')[1]||'';if(/จัดส่งสำเร็จ|deliver(ed|y success)/i.test(w))see(id,{on:b.at.slice(0,10),cls:'S',txt:w,last:''});else if(/ส่งคืน|return/i.test(w))see(id,{on:b.at.slice(0,10),cls:'B',txt:w,last:''})}}
+    if(e.s===6&&e.c==='SPX'){const w=e.note.split(' · ')[1]||'';if(/จัดส่งสำเร็จ|deliver(ed|y success)/i.test(w))see(id,{on:b.at.slice(0,10),cls:'S',txt:w,last:''});else if(/^(สูญหาย|lost)/i.test(w))see(id,{on:b.at.slice(0,10),cls:'L',txt:w,last:''});else if(/ส่งคืนสำเร็จ|^returned/i.test(w))see(id,{on:b.at.slice(0,10),cls:'R',txt:w,last:''});else if(/ส่งคืน|return/i.test(w))see(id,{on:b.at.slice(0,10),cls:'B',txt:w,last:''})}}
   }}
  all=[...ev].map(([id,h])=>{
   h=h.map((e,i)=>[e,i]).sort((a,b)=>a[0].d.localeCompare(b[0].d)||a[1]-b[1]).map(x=>x[0])
@@ -60,7 +60,7 @@ const still=x=>x.chk?.last?gap(x.chk.last.slice(0,10),today()):null
 function cls(x){
  if(x.ret&&x.ret>=x.scan)return 'back'
  const c=x.chk;if(!c)return 'none'
- if(c.cls==='S')return 'done';if(c.cls==='R')return 'backx';if(c.cls==='B')return 'coming'
+ if(c.cls==='S')return 'done';if(c.cls==='R')return 'backx';if(c.cls==='B')return 'coming';if(c.cls==='L')return 'lost'
  if(!c.last)return 'lost'
  return gap(c.last.slice(0,10),c.on)>=10?'lost':still(x)>=10?'recheck':'wait'
 }
@@ -239,7 +239,7 @@ async function addRows(b,rows){const grp=newId();for(let i=0;i<rows.length;i+=40
 // ---------- อ่านไฟล์ ----------
 const cl=v=>String(v??'').trim().toUpperCase(),ts=v=>v instanceof Date?v.toISOString().slice(0,19).replace('T',' '):String(v??'').trim(),okId=i=>/^[A-Z0-9_-]{6,30}$/.test(i)
 function dmy(v){if(v instanceof Date)return v.toISOString().slice(0,10);const s=String(v??'').trim();let m=s.match(/^(\d{4})-(\d\d)-(\d\d)/);if(m)return m[0];m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);if(!m)return '';let y=+m[3];if(y<100)y+=y>50?2500:2000;if(y>2400)y-=543;return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}
-const kind=t=>/เซ็นรับพัสดุตีกลับ|ตีกลับ.*เซ็นรับ|บอกคืน/.test(t)?'R':/ตีกลับ|ส่งคืน|return/i.test(t)?'B':/ยังไม่เซ็นรับ/.test(t)?'O':/เซ็นรับ|จัดส่งสำเร็จ|delivered/i.test(t)?'S':'O'
+const kind=t=>/^สูญหาย/.test(t)?'L':/ส่งคืนสำเร็จ|เซ็นรับพัสดุตีกลับ|ตีกลับ.*เซ็นรับ|บอกคืน/.test(t)?'R':/ตีกลับ|ส่งคืน|return/i.test(t)?'B':/ยังไม่เซ็นรับ/.test(t)?'O':/เซ็นรับ|จัดส่งสำเร็จ|delivered/i.test(t)?'S':'O'
 const TM=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม']
 function table(){const D=[],ix=new Map();return {D,i(x){const k=JSON.stringify(x);if(!ix.has(k)){ix.set(k,D.length);D.push(x)}return ix.get(k)}}}
 // อ่าน .xls (BIFF8) -> [{name,rows}]
@@ -350,7 +350,7 @@ async function keep(p,name,say){
  if(!ids.length)throw Error('ไม่พบเลขที่ขนส่งรับแล้วในไฟล์นี้')
  for(let i=0;i<nw.length;i+=3000){const l=nw.slice(i,i+3000);await add({k:'fol',file:'ไม่เคลื่อนไหว · '+name,grp,n:l.length,list:l.join(';')})}
  build();st.sd=[...p.days].sort().at(-1)||'';st.sf='all';st.sq='';st.spg=0;draw()
- say(m[0]+(nw.length?` · ขึ้นหน้าไม่เคลื่อนไหวแล้ว ${N(nw.length)} เลข`:' · อยู่หน้าไม่เคลื่อนไหวครบแล้ว'),'g',nw.length?'สำเร็จ':'มีแล้ว');return r||/^J&T/.test(p.label)}
+ say(m[0]+(nw.length?` · ขึ้นหน้าไม่เคลื่อนไหวแล้ว ${N(nw.length)} เลข`:p.out.length?' · ขึ้นหน้าไม่เคลื่อนไหวแล้ว':' · อยู่หน้าไม่เคลื่อนไหวครบแล้ว'),'g',nw.length||p.out.length?'สำเร็จ':'มีแล้ว');return r||/^J&T/.test(p.label)}
 async function store(p,name,say){
  if(p.cod){const b=p.cod,nn=p.nm.length&&!stat.cname.has(b.no);if(nn){await add({k:'codn',no:b.no,list:p.nm.join(';')});build()}if(stat.slip.has(b.no))return say(`ใบโอน COD ${A4(b.acc)} โอน ${D(b.d)} · มีอยู่แล้ว ไม่ได้เพิ่มซ้ำ${nn?` · เพิ่มชื่อลูกค้า ${N(p.nm.length)} เลข`:''}`,'g','มีแล้ว')
   await add({k:'cod',file:name,...b});build();st.cm=b.d.slice(0,7);draw();const bad=Math.abs(p.sum-b.total)>.005
