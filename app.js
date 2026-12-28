@@ -173,7 +173,7 @@ function returns(){
 }
 
 // ---------- เงิน COD ----------
-const B2=v=>Number(v).toLocaleString('en-US',{maximumFractionDigits:2}),A4=a=>'J&T '+String(a).slice(-4)
+const B2=v=>Number(v).toLocaleString('en-US',{maximumFractionDigits:2}),A4=a=>(/^SPX/.test(a)?'SPX ':'J&T ')+String(a).slice(-4)
 const plus=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10)
 function slips(){return [...stat.slip.values()].map(b=>{const o=stat.okd.get(b.no),got=o&&o.got!=null?o.got:null;return {...b,got,mis:o?.mis||'',by:o?.at,sh:got==null?0:Math.round((b.paid-got)*100)/100}}).sort((a,b)=>b.d.localeCompare(a.d)||a.acc.localeCompare(b.acc))}
 // เซ็นรับแล้วแต่ไม่อยู่ในใบโอน: J&T โอนวันถัดจากวันเซ็นรับ จึงฟันธงว่าต้องทวงเฉพาะเมื่อมีใบโอนของวันถัดไปแล้ว ถ้าไม่มีใบ = ยังไม่ได้โยนไฟล์
@@ -187,7 +187,7 @@ function codCheck(){
 }
 function cod(){
  const S=slips(),top=`<div><h1>เงิน COD</h1><small>เทียบใบโอนเงินของขนส่งกับยอดที่เข้าธนาคาร แล้วติ๊กว่าได้รับ</small></div>`
- if(!S.length)return top+'<section class="empty"><h2>ยังไม่มีใบโอนเงิน COD</h2><p>โยนไฟล์ COD-VIP….xls ของ J&T เข้ามาได้เลย</p><br><button class="pri" data-a="upload">นำเข้าไฟล์</button></section>'
+ if(!S.length)return top+'<section class="empty"><h2>ยังไม่มีใบโอนเงิน COD</h2><p>โยนใบโอน COD ของ J&T (COD-VIP….xls) หรือช้อปปี้ (…cod_report.xlsx) เข้ามาได้เลย</p><br><button class="pri" data-a="upload">นำเข้าไฟล์</button></section>'
  const ms=[...new Set(S.map(b=>b.d.slice(0,7)))].sort(),m=ms.includes(st.cm)?st.cm:ms.at(-1),L=S.filter(b=>b.d.startsWith(m)),F={all:()=>true,ok:b=>b.got!=null,wait:b=>b.got==null,short:b=>b.sh>0},sum=(l,k)=>l.reduce((a,b)=>a+(b[k]||0),0),ok=L.filter(F.ok),wt=L.filter(F.wait),bad=L.filter(F.short),lst=L.filter(F[st.cf])
  const g={};for(const b of L){const o=g[b.d]??={y:0,w:0,s:0};if(b.got==null)o.w+=b.paid;else{o.y+=Math.min(b.got,b.paid);o.s+=Math.max(0,b.sh)}}
  const ds=Object.keys(g).sort(),mx=Math.max(1,...ds.map(d=>g[d].y+g[d].w+g[d].s)),h=v=>v?Math.max(3,v/mx*215):0
@@ -227,7 +227,7 @@ function openOne(id){const x=byId.get(id);if(!x)return
 const drop='<div id="drop" data-a="pickf" role="button" tabindex="0"><svg viewBox="0 0 24 24"><path d="M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg><br><b>ลากไฟล์มาวาง หรือกดเลือกไฟล์</b><br><small>โยนทีละไฟล์หรือหลายไฟล์พร้อมกันก็ได้ ยอดขึ้นเองทันที</small></div>'
 let upF=false
 const upF1=()=>{upF=true;pop('โยนไฟล์เข้าหน้าไม่เคลื่อนไหว',`<br>${drop}<div id="res"></div><p style="margin-top:14px"><small>หน้านี้ดูแค่ J&T ใช้ไฟล์ J&T VIP ของวันที่อยากติดตาม ไฟล์เดิมที่เคยโยนเทียบยอดส่งแล้วก็โยนซ้ำตรงนี้ได้ ยอดไม่เบิ้ล</small></p>`)}
-const upload=()=>{upF=false;pop('นำเข้าไฟล์',`<br>${drop}<div id="res"></div><p style="margin-top:14px"><small>รู้จักเอง: ไฟล์รวมส่ง (ชื่อขึ้นต้นด้วยวันที่ เช่น 24.12.69) · ไฟล์ของเข้า (เช่น ของเข้า24.12.69 ไม่ต้องเปลี่ยนชื่อ) · J&T VIP · SPX · ไฟล์ผลเช็กสถานะ · ไฟล์ตีกลับ · ใบโอนเงิน COD ของ J&T<br>เก็บเฉพาะเลขพัสดุ สินค้า วันที่ ยอด COD และสถานะ ส่วนใบโอน COD เก็บชื่อลูกค้าด้วย ไม่เก็บเบอร์และที่อยู่<br>ไฟล์ที่โยนตรงนี้ใช้เทียบยอดส่ง ไม่ไปขึ้นหน้าไม่เคลื่อนไหว ถ้าจะติดตาม ให้กดโยนไฟล์ในหน้านั้น</small></p>`)}
+const upload=()=>{upF=false;pop('นำเข้าไฟล์',`<br>${drop}<div id="res"></div><p style="margin-top:14px"><small>รู้จักเอง: ไฟล์รวมส่ง (ชื่อขึ้นต้นด้วยวันที่ เช่น 24.12.69) · ไฟล์ของเข้า (เช่น ของเข้า24.12.69 ไม่ต้องเปลี่ยนชื่อ) · J&T VIP · SPX · ไฟล์ผลเช็กสถานะ · ไฟล์ตีกลับ · ใบโอนเงิน COD ของ J&T และช้อปปี้<br>เก็บเฉพาะเลขพัสดุ สินค้า วันที่ ยอด COD และสถานะ ส่วนใบโอน COD เก็บชื่อลูกค้าด้วย ไม่เก็บเบอร์และที่อยู่<br>ไฟล์ที่โยนตรงนี้ใช้เทียบยอดส่ง ไม่ไปขึ้นหน้าไม่เคลื่อนไหว ถ้าจะติดตาม ให้กดโยนไฟล์ในหน้านั้น</small></p>`)}
 function hist(){const g={};for(const b of docs)if(b.file||b.k==='act')(g[b.grp||b._id]??=[]).push(b)
  pop('ประวัตินำเข้า','<button data-a="backup" style="margin:12px 0">สำรองข้อมูลทั้งหมด</button>'+(Object.entries(g).sort((a,b)=>a[1][0].at<b[1][0].at?1:-1).slice(0,40).map(([k,v])=>{const b=v[0],n=v.reduce((s,x)=>s+(x.n||0),0);return `<div class="li"><div><b>${E(b.file||'เปลี่ยนสถานะเป็น '+LB[b.dict[0][1]])}</b><small>${N(n)} เลข · ${new Date(b.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})}${b.off?' · ยกเลิกแล้ว':''}</small></div>${b.old?'':`<button data-a="off" data-v="${E(k)}">${b.off?'นำกลับมา':'ยกเลิก'}</button>`}</div>`}).join('')||'<p class="empty">ยังไม่มีประวัติ</p>'))}
 
@@ -288,10 +288,22 @@ function parseCod(rows,file){
  s=Math.round(s*100)/100;const tt=nu(at('Total COD Amount'))||s,offset=nu(at('Freight Offset Amount'))||0,ap=at('Actual Amount Paid'),paid=ap?nu(ap):Math.round((tt-offset)*100)/100
  if(!out.length)throw Error('ไม่พบเลขพัสดุในใบโอน COD')
  return {cod:{no,acc:ac,d,bank:at('COD Bank name'),total:tt,offset,paid,n:out.length,list:out.join(';')},sum:s,nm}}
+// ใบโอน COD ของช้อปปี้ (ns_sellers_cod_report): ดูจากหัวตาราง ไม่ดูชื่อไฟล์ แยกใบตามบัญชีและวันที่โอน
+const spxCodAt=rows=>rows.slice(0,10).findIndex(r=>{const h=r.map(c=>String(c??'').trim());return h.includes('COD remittance date')&&h.includes('Tracking no')&&h.includes('COD amount')})
+function parseSpxCod(rows,hi){
+ const h=rows[hi].map(c=>String(c??'').trim()),c=k=>h.indexOf(k),ci=c('Tracking no'),ca=c('COD amount'),cr=c('COD remittance date'),cd=c('Delivered date'),cb=c('Bank'),ac=c('Account ID'),cp=c('Buyer name'),nu=v=>+String(v??'').replace(/,/g,'').trim(),g=new Map()
+ for(const r of rows.slice(hi+1)){const id=cl(r[ci]);if(!okId(id)||!/\d/.test(id))continue;const v=nu(r[ca]),d=dmy(ts(r[cr])),acc='SPX'+String(r[ac]??'').trim();if(!d||String(r[ca]??'').trim()===''||!Number.isFinite(v))throw Error('อ่านยอดเงินหรือวันโอนของเลข '+id+' ไม่ได้')
+  const k=acc+'|'+d,o=g.get(k)||g.set(k,{acc,d,bank:String(r[cb]??'').trim(),s:0,out:[],nm:[],ids:new Set()}).get(k);if(o.ids.has(id))throw Error('เลข '+id+' ซ้ำในใบโอนเดียวกัน');o.ids.add(id);o.s+=v;o.out.push([id,v,dmy(ts(r[cd]))].join(','));const p=cp<0?'':String(r[cp]??'').replace(/[;,\s]+/g,' ').trim().slice(0,60);if(p)o.nm.push(id+','+p)}
+ if(!g.size)throw Error('ไม่พบเลขพัสดุในใบโอน COD')
+ const top=rows.slice(0,hi).flat(),ti=top.findIndex(x=>/^Total Amount/i.test(String(x??'').trim())),head=ti<0?NaN:nu(top.slice(ti+1).find(x=>String(x??'').trim()!==''))
+ return {cods:[...g.values()].map(o=>{const s=Math.round(o.s*100)/100,tt=g.size===1&&Number.isFinite(head)?head:s,base='SPX-'+o.acc.slice(3)+'-'+o.d,old=[...stat.slip.values()].filter(b=>b.acc===o.acc&&b.d===o.d);let no=base
+  for(const b of old){const L=new Set(b.list.split(';').map(x=>x.split(',')[0])),n=[...o.ids].filter(i=>L.has(i)).length;if(n===o.ids.size&&n===L.size&&Math.abs(b.total-tt)<.005){no=b.no;break}if(n)throw Error(`ใบโอนช้อปปี้วันที่ ${D(o.d)} มีในเว็บแล้ว แต่ไฟล์นี้เลขหรือยอดไม่เหมือนเดิม ยังไม่ได้บันทึก`);no=base+'-'+(old.length+1)}
+  return {cod:{no,acc:o.acc,d:o.d,bank:o.bank,total:tt,offset:0,paid:tt,n:o.out.length,list:o.out.join(';')},sum:s,nm:o.nm}})}}
 const tabsOf=async file=>[...new DOMParser().parseFromString(fflate.strFromU8(fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>f.name==='xl/workbook.xml'})['xl/workbook.xml']),'text/xml').getElementsByTagName('sheet')].map(x=>x.getAttribute('name'))
 async function parse(file){
  const xl=/\.xlsx$/i.test(file.name),old=/\.xls$/i.test(file.name);let rows=old?readXls(new Uint8Array(await file.arrayBuffer()))[0].rows:xl?await readXlsxFile(file):Papa.parse(await file.text(),{skipEmptyLines:'greedy'}).data,T=table(),out=[],h=(rows[0]||[]).map(x=>String(x??'').trim())
  if(xl&&/^Report Download Time/.test(h[0]||'')&&rows.length===1){const z=fflate.unzipSync(new Uint8Array(await file.arrayBuffer())),p='xl/worksheets/sheet1.xml';z[p]=fflate.strToU8(fflate.strFromU8(z[p]).replace(/<dimension\b[^>]*>(?:<\/dimension>)?/,''));rows=await readXlsxFile(fflate.zipSync(z,{level:0}).buffer)}
+ const sc=spxCodAt(rows);if(sc>=0)return parseSpxCod(rows,sc)
  if(rows.slice(0,20).some(r=>r.some(c=>/COD REMITTANCE/i.test(String(c??'')))))return parseCod(rows,file)
  if(old&&h[1]!=='หมายเลข AWB')throw Error('ไฟล์ .xls นี้ไม่ใช่ใบโอน COD เปิดแล้วบันทึกเป็น .xlsx ก่อนโยนเข้ามา')
  if(h[1]==='หมายเลข AWB'&&h[2]==='เวลาที่บันทึก'){
@@ -355,6 +367,7 @@ async function keep(p,name,say){
  build();st.sd=[...p.days].sort().at(-1)||'';st.sf='all';st.sq='';st.spg=0;draw()
  const sx=/^SPX/.test(p.label);say(m[0]+(sx?' · เก็บแล้ว แต่หน้านี้แสดงแค่ J&T ดูช้อปปี้ได้ที่หน้ารายการพัสดุ':nw.length?` · ขึ้นหน้าไม่เคลื่อนไหวแล้ว ${N(nw.length)} เลข`:p.out.length?' · ขึ้นหน้าไม่เคลื่อนไหวแล้ว':' · อยู่หน้าไม่เคลื่อนไหวครบแล้ว'),'g',nw.length||p.out.length?'สำเร็จ':'มีแล้ว');return !sx&&(r||/^J&T/.test(p.label))}
 async function store(p,name,say){
+ if(p.cods){const m=[];for(const q of p.cods)await store(q,name,(...x)=>m.push(x));return say(m.map(x=>x[0]).join(' / '),m.some(x=>x[1]!=='g')?'a':'g',(m.find(x=>x[1]!=='g')||m.find(x=>x[2]==='สำเร็จ')||m[0])[2])}
  if(p.cod){const b=p.cod,nn=p.nm.length&&!stat.cname.has(b.no);if(nn){await add({k:'codn',no:b.no,list:p.nm.join(';')});build()}if(stat.slip.has(b.no))return say(`ใบโอน COD ${A4(b.acc)} โอน ${D(b.d)} · มีอยู่แล้ว ไม่ได้เพิ่มซ้ำ${nn?` · เพิ่มชื่อลูกค้า ${N(p.nm.length)} เลข`:''}`,'g','มีแล้ว')
   await add({k:'cod',file:name,...b});build();st.cm=b.d.slice(0,7);draw();const bad=Math.abs(p.sum-b.total)>.005
   return say(`ใบโอน COD ${A4(b.acc)} โอน ${D(b.d)} · ${N(b.n)} เลข ${B2(b.paid)} บาท${bad?` · ระวัง รวมรายเลขได้ ${B2(p.sum)} ไม่ตรงกับหัวใบ ${B2(b.total)}`:''} · ไปติ๊กรับที่หน้าเงิน COD`,bad?'a':'g',bad?'ยอดไม่ตรง':'สำเร็จ')}
