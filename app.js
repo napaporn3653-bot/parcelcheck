@@ -44,6 +44,9 @@ function build(){
     if(e.s===-1)(got[e.d]??={}).ready=1
     if(e.s===6&&e.c==='SPX'){const w=e.note.split(' · ')[1]||'';if(/จัดส่งสำเร็จ|deliver(ed|y success)/i.test(w))see(id,{on:b.at.slice(0,10),cls:'S',txt:w,last:''});else if(/^(สูญหาย|lost)/i.test(w))see(id,{on:b.at.slice(0,10),cls:'L',txt:w,last:''});else if(/ส่งคืนสำเร็จ|^returned/i.test(w))see(id,{on:b.at.slice(0,10),cls:'R',txt:w,last:''});else if(/ส่งคืน|return/i.test(w))see(id,{on:b.at.slice(0,10),cls:'B',txt:w,last:''});else if(/^(อยู่ระหว่างการขนส่ง|กำลังจัดส่ง|ระงับการจัดส่ง|delivering|in transit)/i.test(w)&&['T',undefined].includes(chk.get(id)?.cls))see(id,{on:b.at.slice(0,10),cls:'T',txt:/^delivering/i.test(w)?'กำลังนำส่ง':w,last:''})}}
   }}
+ for(const b of slip.values())for(const r of b.list.split(';')){const [i,v,d]=r.split(',');paid.set(i,{no:b.no,v:+v,on:d,d:b.d,acc:b.acc})}
+ // เลขที่มีในใบโอน COD = ขนส่งส่งถึงลูกค้าแล้ว ถ้าไฟล์ขนส่งตกหล่นก็ไม่นับค้าง
+ for(const [i,p] of paid){const h=ev.get(i);if(h?.some(e=>e.s===-1)&&!h.some(e=>e.s===6))h.push({d:p.on||p.d,s:6,c:h.find(e=>e.c)?.c||'',note:'อยู่ในใบโอน COD',status:'',at:''})}
  all=[...ev].map(([id,h])=>{
   h=h.map((e,i)=>[e,i]).sort((a,b)=>a[0].d.localeCompare(b[0].d)||a[1]-b[1]).map(x=>x[0])
   const rd=h.filter(e=>e.s===-1),sc=h.find(e=>e.s===6),ac=h.filter(e=>e.s>=0&&e.s!==6)
@@ -53,7 +56,6 @@ function build(){
   const p=(prod.get(id)||'').split('|'),f=h.findLast(e=>e.status)
   const x={id,h,d:j?.d,rep:new Set(rd.map(e=>e.d)).size>1,scan:sc?.d,c:sc?.c||j?.c||h.find(e=>e.c)?.c||'ไม่ระบุ',s:sc?6:last?.s??0,note:last?.note||'',status:f?.status||'',name:p[0]||'',sku:p[1]||'',ret:ret.get(id),chk:chk.get(id),claim:claim.get(id)}
   x.fol=!!x.scan&&(x.scan<FOL0||fol.has(id));x.cls=x.scan?cls(x):'';return x}).sort((a,b)=>(a.d||'9').localeCompare(b.d||'9')||a.id.localeCompare(b.id))
- for(const b of slip.values())for(const r of b.list.split(';')){const [i,v,d]=r.split(',');paid.set(i,{no:b.no,v:+v,on:d,d:b.d,acc:b.acc})}
  byId=new Map(all.map(x=>[x.id,x]));stat={slip,okd,exp,paid,got,tot,first:all.find(x=>x.d)?.d||'9',ret,last:[...ret.values()].sort().at(-1),cname,fol}
 }
 const still=x=>x.chk?.last?gap(x.chk.last.slice(0,10),today()):null
