@@ -21,6 +21,7 @@ const st={m:today().slice(0,7),span:'month',day:'',f:'0',ship:'',q:'',pg:0,sd:''
 let db=null,docs=[],all=[],byId=new Map(),stat={},ready=false,sel=new Set(),shown=[],sshown=[],rshown=[],asks=[]
 
 // ---------- รวมข้อมูล ----------
+const NOTYET=/รอการเข้ารับ|ระงับการเข้ารับ|เข้ารับพัสดุไม่สำเร็จ|เตรียมพัสดุ|pickup|ยกเลิก|cancel/i,MOVING=/^(อยู่ระหว่างการขนส่ง|กำลังจัดส่ง|ระงับการจัดส่ง|จัดส่งสำเร็จ|กำลังส่งคืน|ส่งคืน|สูญหาย|delivering|delivered|in transit|return|lost)/i
 const FOL0='2026-12-25'
 function build(){
  const ev=new Map(),prod=new Map(),ret=new Map(),chk=new Map(),claim=new Map(),got={},tot={},slip=new Map(),okd=new Map(),exp=new Map(),paid=new Map(),cname=new Map(),fol=new Set()
@@ -47,6 +48,8 @@ function build(){
  for(const b of slip.values())for(const r of b.list.split(';')){const [i,v,d]=r.split(',');paid.set(i,{no:b.no,v:+v,on:d,d:b.d,acc:b.acc})}
  // เลขที่มีในใบโอน COD = ขนส่งส่งถึงลูกค้าแล้ว ถ้าไฟล์ขนส่งตกหล่นก็ไม่นับค้าง
  for(const [i,p] of paid){const h=ev.get(i);if(h?.some(e=>e.s===-1)&&!h.some(e=>e.s===6))h.push({d:p.on||p.d,s:6,c:h.find(e=>e.c)?.c||'',note:'อยู่ในใบโอน COD',status:'',at:''})}
+ // มีผลเช็กว่าของเดินทางแล้ว = ขนส่งรับไปแล้ว (SPX บางเลขไม่มีเวลารับ เพราะพนักงานกดรับไม่สำเร็จแล้วค่อยเอาของไป)
+ for(const [i,c] of chk){const h=ev.get(i);if(h?.some(e=>e.s===-1)&&!h.some(e=>e.s===6)&&!NOTYET.test(c.txt))h.push({d:(c.last||c.on).slice(0,10),s:6,c:h.find(e=>e.c)?.c||'',note:'เช็กแล้วขนส่งรับไป · '+c.txt,status:'',at:''})}
  all=[...ev].map(([id,h])=>{
   h=h.map((e,i)=>[e,i]).sort((a,b)=>a[0].d.localeCompare(b[0].d)||a[1]-b[1]).map(x=>x[0])
   const rd=h.filter(e=>e.s===-1),sc=h.find(e=>e.s===6),ac=h.filter(e=>e.s>=0&&e.s!==6)
@@ -331,10 +334,10 @@ async function parse(file){
  if(/^Report Download Time/.test(h[0]||'')){
   if(rows[1]?.[0]!=='Tracking No.'||rows[1]?.[10]!=='Actual Pickup/Drop Off Time')throw Error('หัวตาราง SPX ไม่ตรงแบบที่รู้จัก')
   const ds=new Set();let no=0
-  for(const r of rows.slice(3)){const id=cl(r[0]);if(!okId(id))continue;const t=ts(r[10]),hit=t&&t!=='-',d=(hit?t:ts(r[4])).slice(0,10);if(!/^20\d\d-/.test(d))continue
+  for(const r of rows.slice(3)){const id=cl(r[0]);if(!okId(id))continue;const t=ts(r[10]),got=t&&t!=='-',hit=got||MOVING.test(String(r[5]??'').trim()),d=(got?t:ts(r[4])).slice(0,10);if(!/^20\d\d-/.test(d))continue
    const note=(hit?'SPX รับจริง ~ · ':'SPX ยังไม่มีเวลารับ · ')+String(r[5]??''),e=byId.get(id);if(hit){ds.add(d);(out.ids??=[]).push(id)}else no++
    if(e?.h.some(y=>y.s===(hit?6:-2)&&y.d===d&&y.note.split(' · ')[1]===String(r[5]??''))){out.dup=(out.dup||0)+1;continue}
-   out.push([id,T.i([d,hit?6:-2,'SPX',note,hit?'':'SPX · '+String(r[5]??'')]),hit?t.slice(11):''].join(','))}
+   out.push([id,T.i([d,hit?6:-2,'SPX',note,hit?'':'SPX · '+String(r[5]??'')]),got?t.slice(11):''].join(','))}
   return {k:'scan',dict:T.D,out,label:'SPX รับจริง '+[...ds].map(D).join(', ')+(no?' · ไม่มีเวลารับ '+N(no):''),days:ds}}
  if(rows[1]?.[2]==='JT'&&rows[1]?.[3]==='Spx'){
   const inb=/^\s*ของเข้า/.test(file.name),d=dmy(file.name.replace(/^\s*ของเข้า\s*/,''));if(!d)throw Error('ชื่อไฟล์ต้องมีวันที่ เช่น 24.12.69.xlsx หรือ ของเข้า24.12.69.xlsx')
